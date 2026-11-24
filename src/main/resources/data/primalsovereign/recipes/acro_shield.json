@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "BSB",
+    "SDS",
+    " B "
+  ],
+  "key": {
+    "B": { "item": "minecraft:bone" },
+    "S": { "item": "primalsovereign:acro_dorsal_scale" },
+    "D": { "item": "minecraft:shield" }
+  },
+  "result": {
+    "item": "primalsovereign:acro_shield",
+    "count": 1
+  }
+}

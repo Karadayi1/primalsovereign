@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "FF ",
+    "FB ",
+    " B "
+  ],
+  "key": {
+    "F": { "item": "primalsovereign:acro_fang" },
+    "B": { "item": "minecraft:bone" }
+  },
+  "result": {
+    "item": "primalsovereign:acro_axe",
+    "count": 1
+  }
+}

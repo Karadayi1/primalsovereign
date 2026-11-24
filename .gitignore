@@ -1,0 +1,26 @@
+# Gradle & Build outputs
+.gradle/
+build/
+out/
+
+# Minecraft Forge run directory (saves, logs, mods, crash-reports)
+run/
+run-data/
+
+# IDE files
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.settings/
+.classpath
+.project
+bin/
+eclipse/
+
+# OS & temporary files
+*.log
+*.hprof
+.DS_Store
+Thumbs.db

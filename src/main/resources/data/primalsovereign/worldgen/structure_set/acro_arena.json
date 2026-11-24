@@ -1,0 +1,14 @@
+{
+  "structures": [
+    {
+      "structure": "primalsovereign:acro_arena",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "salt": 148293617,
+    "spacing": 112,
+    "separation": 72
+  }
+}

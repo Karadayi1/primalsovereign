@@ -1,0 +1,77 @@
+{
+  "acro_step": {
+    "subtitle": "subtitles.primalsovereign.acro_step",
+    "sounds": [
+      { "name": "primalsovereign:entity/acro/step_1", "volume": 1.0 },
+      { "name": "primalsovereign:entity/acro/step_2", "volume": 1.0 },
+      { "name": "primalsovereign:entity/acro/step_3", "volume": 1.0 }
+    ]
+  },
+  "acro_bite": {
+    "subtitle": "subtitles.primalsovereign.acro_bite",
+    "sounds": [
+      { "name": "primalsovereign:entity/acro/bite_1", "volume": 1.0 },
+      { "name": "primalsovereign:entity/acro/bite_2", "volume": 1.0 }
+    ]
+  },
+  "acro_lunge_bite": {
+    "subtitle": "subtitles.primalsovereign.acro_lunge_bite",
+    "sounds": [
+      { "name": "primalsovereign:entity/acro/lunge_bite", "volume": 1.0 }
+    ]
+  },
+  "acro_tail_whip": {
+    "subtitle": "subtitles.primalsovereign.acro_tail_whip",
+    "sounds": [
+      { "name": "primalsovereign:entity/acro/tail_whip", "volume": 1.0 }
+    ]
+  },
+  "acro_slam": {
+    "subtitle": "subtitles.primalsovereign.acro_slam",
+    "sounds": [
+      { "name": "primalsovereign:entity/acro/slam", "volume": 1.0 }
+    ]
+  },
+  "acro_roar": {
+    "subtitle": "subtitles.primalsovereign.acro_roar",
+    "sounds": [
+      { "name": "primalsovereign:entity/acro/roar", "volume": 1.35 }
+    ]
+  },
+  "acro_roar_phase2": {
+    "subtitle": "subtitles.primalsovereign.acro_roar_phase2",
+    "sounds": [
+      { "name": "primalsovereign:entity/acro/roar_phase2", "volume": 1.45 }
+    ]
+  },
+  "acro_ambient": {
+    "subtitle": "subtitles.primalsovereign.acro_ambient",
+    "sounds": [
+      { "name": "primalsovereign:entity/acro/ambient_1", "volume": 0.9 },
+      { "name": "primalsovereign:entity/acro/ambient_2", "volume": 0.9 }
+    ]
+  },
+  "acro_hurt": {
+    "subtitle": "subtitles.primalsovereign.acro_hurt",
+    "sounds": [
+      { "name": "primalsovereign:entity/acro/hurt_1", "volume": 1.0 },
+      { "name": "primalsovereign:entity/acro/hurt_2", "volume": 1.0 }
+    ]
+  },
+  "acro_death": {
+    "subtitle": "subtitles.primalsovereign.acro_death",
+    "sounds": [
+      { "name": "primalsovereign:entity/acro/death", "volume": 1.0 }
+    ]
+  },
+  "music_acro_phase1": {
+    "sounds": [
+      { "name": "primalsovereign:music/acro_phase1", "volume": 0.62, "stream": true }
+    ]
+  },
+  "music_acro_phase2": {
+    "sounds": [
+      { "name": "primalsovereign:music/acro_phase2", "volume": 0.68, "stream": true }
+    ]
+  }
+}

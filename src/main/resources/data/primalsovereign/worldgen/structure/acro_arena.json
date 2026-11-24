@@ -1,0 +1,6 @@
+{
+  "type": "primalsovereign:acro_arena",
+  "biomes": "#primalsovereign:has_structure/acro_arena",
+  "step": "top_layer_modification",
+  "spawn_overrides": {}
+}
