@@ -29,6 +29,7 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.COSTILLAR_GIGANTE.get());
                         output.accept(ModItems.HUESOS_SUELTOS.get());
                         output.accept(ModItems.ACROCANTHOSAURUS_SPAWN_EGG.get());
+                        output.accept(ModItems.PREHISTORIC_EXPLORER_SPAWN_EGG.get());
                     })
                     .build());
 

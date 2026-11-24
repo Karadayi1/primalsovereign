@@ -2,21 +2,37 @@ package me.karadayi.primalsovereign.world;
 
 import me.karadayi.primalsovereign.Primalsovereign;
 import me.karadayi.primalsovereign.entity.AcrocanthosaurusEntity;
+import me.karadayi.primalsovereign.entity.PrehistoricExplorerEntity;
+import me.karadayi.primalsovereign.registry.ModEntities;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.ai.village.poi.PoiManager;
+import net.minecraft.world.entity.ai.village.poi.PoiTypes;
+import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
+import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.living.MobSpawnEvent;
 import net.minecraftforge.eventbus.api.Event;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
 /**
- * Apex predator territory: prevents ANY natural mob (hostile, slime, or passive animal)
- * from spawning inside or around the expanded 76x76 Acrocanthosaurus boss arena and cave.
+ * World event handlers:
+ * 1) Apex predator territory: prevents natural mobs from spawning around the Acrocanthosaurus arena.
+ * 2) Village-exclusive Prehistoric Explorer spawning: ensures populated villages host one Explorer NPC.
  */
 @Mod.EventBusSubscriber(modid = Primalsovereign.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class ModWorldEvents {
     private static final double TERRITORY_RADIUS = 92.0D;
+    private static final int VILLAGE_CHECK_INTERVAL_TICKS = 100;
+    private static final int VILLAGE_SEARCH_RADIUS = 48;
+    private static final double VILLAGE_EXPLORER_DEDUP_RADIUS = 72.0D;
 
     private ModWorldEvents() {
     }
@@ -46,5 +62,105 @@ public final class ModWorldEvents {
         if (nearBoss) {
             event.setResult(Event.Result.DENY);
         }
+    }
+
+    @SubscribeEvent
+    public static void onLevelTick(TickEvent.LevelTickEvent event) {
+        if (event.phase != TickEvent.Phase.END || !(event.level instanceof ServerLevel serverLevel)) {
+            return;
+        }
+        if (serverLevel.dimension() != Level.OVERWORLD) {
+            return;
+        }
+        if (serverLevel.getGameTime() % VILLAGE_CHECK_INTERVAL_TICKS != 0L) {
+            return;
+        }
+
+        for (ServerPlayer player : serverLevel.players()) {
+            if (player.isSpectator()) {
+                continue;
+            }
+            serverLevel.getPoiManager()
+                    .findAll(
+                            poi -> poi.is(PoiTypes.MEETING),
+                            serverLevel::isLoaded,
+                            player.blockPosition(),
+                            VILLAGE_SEARCH_RADIUS,
+                            PoiManager.Occupancy.ANY
+                    )
+                    .forEach(bellPos -> trySpawnExplorerAtVillage(serverLevel, bellPos));
+        }
+    }
+
+    private static void trySpawnExplorerAtVillage(ServerLevel serverLevel, BlockPos bellPos) {
+        AABB villageBox = new AABB(
+                bellPos.getX() - VILLAGE_EXPLORER_DEDUP_RADIUS, bellPos.getY() - 32.0D, bellPos.getZ() - VILLAGE_EXPLORER_DEDUP_RADIUS,
+                bellPos.getX() + VILLAGE_EXPLORER_DEDUP_RADIUS, bellPos.getY() + 32.0D, bellPos.getZ() + VILLAGE_EXPLORER_DEDUP_RADIUS
+        );
+        boolean explorerExists = !serverLevel.getEntitiesOfClass(
+                PrehistoricExplorerEntity.class, villageBox, PrehistoricExplorerEntity::isAlive).isEmpty();
+        if (explorerExists) {
+            return;
+        }
+
+        // Only spawn in populated villages (at least 1 villager near the meeting point)
+        AABB villagerBox = new AABB(
+                bellPos.getX() - 48.0D, bellPos.getY() - 24.0D, bellPos.getZ() - 48.0D,
+                bellPos.getX() + 48.0D, bellPos.getY() + 24.0D, bellPos.getZ() + 48.0D
+        );
+        boolean hasVillagers = !serverLevel.getEntitiesOfClass(
+                Villager.class, villagerBox, Villager::isAlive).isEmpty();
+        if (!hasVillagers) {
+            return;
+        }
+
+        BlockPos spawnPos = findSafeSpawnNearBell(serverLevel, bellPos);
+        if (spawnPos == null) {
+            return;
+        }
+
+        PrehistoricExplorerEntity explorer = ModEntities.PREHISTORIC_EXPLORER.get().create(serverLevel);
+        if (explorer == null) {
+            return;
+        }
+        explorer.moveTo(
+                spawnPos.getX() + 0.5D,
+                spawnPos.getY(),
+                spawnPos.getZ() + 0.5D,
+                serverLevel.random.nextFloat() * 360.0F,
+                0.0F
+        );
+        explorer.restrictTo(bellPos, 32);
+        explorer.setPersistenceRequired();
+        serverLevel.addFreshEntity(explorer);
+    }
+
+    private static BlockPos findSafeSpawnNearBell(ServerLevel level, BlockPos bellPos) {
+        for (int attempt = 0; attempt < 12; attempt++) {
+            int dx = level.random.nextInt(13) - 6;
+            int dz = level.random.nextInt(13) - 6;
+            if (Math.abs(dx) < 2 && Math.abs(dz) < 2) {
+                continue;
+            }
+            int x = bellPos.getX() + dx;
+            int z = bellPos.getZ() + dz;
+            if (!level.isLoaded(new BlockPos(x, bellPos.getY(), z))) {
+                continue;
+            }
+            int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+            if (Math.abs(y - bellPos.getY()) > 10) {
+                continue;
+            }
+            BlockPos pos = new BlockPos(x, y, z);
+            BlockState below = level.getBlockState(pos.below());
+            BlockState at = level.getBlockState(pos);
+            BlockState above = level.getBlockState(pos.above());
+            if (below.isSolid() && below.getFluidState().isEmpty()
+                    && at.getCollisionShape(level, pos).isEmpty() && at.getFluidState().isEmpty()
+                    && above.getCollisionShape(level, pos.above()).isEmpty()) {
+                return pos;
+            }
+        }
+        return null;
     }
 }

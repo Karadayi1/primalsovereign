@@ -31,6 +31,10 @@ public final class ModItems {
             "acrocanthosaurus_spawn_egg",
             () -> new ForgeSpawnEggItem(ModEntities.ACROCANTHOSAURUS, 0x3E4632, 0x9E2B25, new Item.Properties())
     );
+    public static final RegistryObject<Item> PREHISTORIC_EXPLORER_SPAWN_EGG = ITEMS.register(
+            "prehistoric_explorer_spawn_egg",
+            () -> new ForgeSpawnEggItem(ModEntities.PREHISTORIC_EXPLORER, 0x5A6642, 0xD8CCB0, new Item.Properties())
+    );
 
     public static final RegistryObject<Item> ACRO_DORSAL_SCALE = ITEMS.register(
             "acro_dorsal_scale",

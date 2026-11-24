@@ -4,8 +4,10 @@ import com.mojang.logging.LogUtils;
 import me.karadayi.primalsovereign.client.renderer.AcrocanthosaurusRenderer;
 import me.karadayi.primalsovereign.client.renderer.BonePropRenderer;
 import me.karadayi.primalsovereign.client.renderer.BoulderRenderer;
+import me.karadayi.primalsovereign.client.renderer.PrehistoricExplorerRenderer;
 import me.karadayi.primalsovereign.client.renderer.ShockwaveBlockRenderer;
 import me.karadayi.primalsovereign.entity.AcrocanthosaurusEntity;
+import me.karadayi.primalsovereign.entity.PrehistoricExplorerEntity;
 import me.karadayi.primalsovereign.network.ModNetwork;
 import me.karadayi.primalsovereign.registry.ModBlockEntities;
 import me.karadayi.primalsovereign.registry.ModBlocks;
@@ -56,6 +58,7 @@ public class Primalsovereign {
 
     private void registerAttributes(EntityAttributeCreationEvent event) {
         event.put(ModEntities.ACROCANTHOSAURUS.get(), AcrocanthosaurusEntity.createAttributes().build());
+        event.put(ModEntities.PREHISTORIC_EXPLORER.get(), PrehistoricExplorerEntity.createAttributes().build());
     }
 
     @Mod.EventBusSubscriber(modid = MODID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
@@ -76,6 +79,7 @@ public class Primalsovereign {
             event.registerEntityRenderer(ModEntities.ACROCANTHOSAURUS.get(), AcrocanthosaurusRenderer::new);
             event.registerEntityRenderer(ModEntities.BOULDER.get(), BoulderRenderer::new);
             event.registerEntityRenderer(ModEntities.SHOCKWAVE_BLOCK.get(), ShockwaveBlockRenderer::new);
+            event.registerEntityRenderer(ModEntities.PREHISTORIC_EXPLORER.get(), PrehistoricExplorerRenderer::new);
         }
     }
 }

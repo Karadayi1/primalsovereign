@@ -3,6 +3,7 @@ package me.karadayi.primalsovereign.registry;
 import me.karadayi.primalsovereign.Primalsovereign;
 import me.karadayi.primalsovereign.entity.AcrocanthosaurusEntity;
 import me.karadayi.primalsovereign.entity.BoulderProjectileEntity;
+import me.karadayi.primalsovereign.entity.PrehistoricExplorerEntity;
 import me.karadayi.primalsovereign.entity.ShockwaveBlockEntity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
@@ -39,6 +40,12 @@ public final class ModEntities {
                     .noSave()
                     .fireImmune()
                     .build("shockwave_block"));
+
+    public static final RegistryObject<EntityType<PrehistoricExplorerEntity>> PREHISTORIC_EXPLORER =
+            ENTITIES.register("prehistoric_explorer", () -> EntityType.Builder.of(PrehistoricExplorerEntity::new, MobCategory.CREATURE)
+                    .sized(0.6F, 1.95F)
+                    .clientTrackingRange(10)
+                    .build("prehistoric_explorer"));
 
     public static void register(IEventBus eventBus) {
         ENTITIES.register(eventBus);
