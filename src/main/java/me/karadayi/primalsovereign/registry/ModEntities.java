@@ -3,8 +3,10 @@ package me.karadayi.primalsovereign.registry;
 import me.karadayi.primalsovereign.Primalsovereign;
 import me.karadayi.primalsovereign.entity.AcrocanthosaurusEntity;
 import me.karadayi.primalsovereign.entity.BoulderProjectileEntity;
+import me.karadayi.primalsovereign.entity.CyclopsUtahraptorEntity;
 import me.karadayi.primalsovereign.entity.PrehistoricExplorerEntity;
 import me.karadayi.primalsovereign.entity.ShockwaveBlockEntity;
+import me.karadayi.primalsovereign.entity.UtahraptorMinionEntity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraftforge.eventbus.api.IEventBus;
@@ -46,6 +48,20 @@ public final class ModEntities {
                     .sized(0.6F, 1.95F)
                     .clientTrackingRange(10)
                     .build("prehistoric_explorer"));
+
+    public static final RegistryObject<EntityType<CyclopsUtahraptorEntity>> CYCLOPS_UTAHRAPTOR =
+            ENTITIES.register("cyclops_utahraptor", () -> EntityType.Builder.of(CyclopsUtahraptorEntity::new, MobCategory.MONSTER)
+                    .sized(1.8F, 2.5F)
+                    .clientTrackingRange(12)
+                    .updateInterval(2)
+                    .build("cyclops_utahraptor"));
+
+    public static final RegistryObject<EntityType<UtahraptorMinionEntity>> UTAHRAPTOR_MINION =
+            ENTITIES.register("utahraptor_minion", () -> EntityType.Builder.of(UtahraptorMinionEntity::new, MobCategory.MONSTER)
+                    .sized(1.15F, 1.85F)
+                    .clientTrackingRange(10)
+                    .updateInterval(2)
+                    .build("utahraptor_minion"));
 
     public static void register(IEventBus eventBus) {
         ENTITIES.register(eventBus);

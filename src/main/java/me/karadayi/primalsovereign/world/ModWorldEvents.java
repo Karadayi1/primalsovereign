@@ -1,8 +1,18 @@
 package me.karadayi.primalsovereign.world;
 
+import me.karadayi.primalsovereign.Config;
 import me.karadayi.primalsovereign.Primalsovereign;
 import me.karadayi.primalsovereign.entity.AcrocanthosaurusEntity;
+import me.karadayi.primalsovereign.entity.CyclopsUtahraptorEntity;
 import me.karadayi.primalsovereign.entity.PrehistoricExplorerEntity;
+import me.karadayi.primalsovereign.entity.UtahraptorMinionEntity;
+import me.karadayi.primalsovereign.network.ModNetwork;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.player.Player;
+import net.minecraftforge.event.entity.living.LivingDeathEvent;
+import net.minecraftforge.event.entity.player.AttackEntityEvent;
+import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import me.karadayi.primalsovereign.registry.ModEntities;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -38,14 +48,92 @@ public final class ModWorldEvents {
     }
 
     @SubscribeEvent
+    public static void onPinnedPlayerAttack(AttackEntityEvent event) {
+        var uuid = event.getEntity().getUUID();
+        if (CyclopsUtahraptorEntity.isPlayerPinned(uuid) || UtahraptorMinionEntity.hasRightArmLatch(uuid)) {
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onPinnedPlayerRightClickItem(PlayerInteractEvent.RightClickItem event) {
+        var uuid = event.getEntity().getUUID();
+        if (CyclopsUtahraptorEntity.isPlayerPinned(uuid)) {
+            event.setCanceled(true);
+            return;
+        }
+        InteractionHand hand = event.getHand();
+        if ((hand == InteractionHand.MAIN_HAND && UtahraptorMinionEntity.hasRightArmLatch(uuid))
+                || (hand == InteractionHand.OFF_HAND && UtahraptorMinionEntity.hasLeftArmLatch(uuid))) {
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onPinnedPlayerRightClickBlock(PlayerInteractEvent.RightClickBlock event) {
+        var uuid = event.getEntity().getUUID();
+        if (CyclopsUtahraptorEntity.isPlayerPinned(uuid)) {
+            event.setCanceled(true);
+            return;
+        }
+        InteractionHand hand = event.getHand();
+        if ((hand == InteractionHand.MAIN_HAND && UtahraptorMinionEntity.hasRightArmLatch(uuid))
+                || (hand == InteractionHand.OFF_HAND && UtahraptorMinionEntity.hasLeftArmLatch(uuid))) {
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onPinnedPlayerLeftClickBlock(PlayerInteractEvent.LeftClickBlock event) {
+        var uuid = event.getEntity().getUUID();
+        if (CyclopsUtahraptorEntity.isPlayerPinned(uuid) || UtahraptorMinionEntity.hasRightArmLatch(uuid)) {
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onPinnedPlayerEntityInteract(PlayerInteractEvent.EntityInteract event) {
+        if (CyclopsUtahraptorEntity.isPlayerPinned(event.getEntity().getUUID())) {
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
+        clearPlayerGrabStates(event.getEntity());
+    }
+
+    @SubscribeEvent
+    public static void onPlayerDeath(LivingDeathEvent event) {
+        if (event.getEntity() instanceof Player player) {
+            clearPlayerGrabStates(player);
+        }
+    }
+
+    private static void clearPlayerGrabStates(Player player) {
+        var uuid = player.getUUID();
+        CyclopsUtahraptorEntity.clearPlayerPin(uuid);
+        UtahraptorMinionEntity.clearPlayerState(uuid);
+        if (player instanceof ServerPlayer sp && sp.level() instanceof ServerLevel sl) {
+            ModNetwork.sendPinPlayer(sl, sp.position(), sp.getId(), -1, false);
+            ModNetwork.sendMinionLatchMask(sl, sp.position(), sp.getId(), 0);
+        }
+    }
+
+    @SubscribeEvent
     public static void onMobPositionCheck(MobSpawnEvent.PositionCheck event) {
+        if (!Config.enableTerritoryMobSuppression) {
+            return;
+        }
         MobSpawnType type = event.getSpawnType();
         if (type != MobSpawnType.NATURAL && type != MobSpawnType.CHUNK_GENERATION
                 && type != MobSpawnType.REINFORCEMENT && type != MobSpawnType.PATROL) {
             return;
         }
         Mob mob = event.getEntity();
-        if (mob instanceof AcrocanthosaurusEntity) {
+        if (mob instanceof AcrocanthosaurusEntity
+                || mob instanceof CyclopsUtahraptorEntity
+                || mob instanceof UtahraptorMinionEntity) {
             return;
         }
 
@@ -57,6 +145,10 @@ public final class ModWorldEvents {
                 AcrocanthosaurusEntity.class,
                 area,
                 AcrocanthosaurusEntity::isAlive
+        ).isEmpty() || !event.getLevel().getEntitiesOfClass(
+                CyclopsUtahraptorEntity.class,
+                area,
+                CyclopsUtahraptorEntity::isAlive
         ).isEmpty();
 
         if (nearBoss) {

@@ -3,6 +3,7 @@ package me.karadayi.primalsovereign.client.cinematic;
 import com.mojang.blaze3d.vertex.PoseStack;
 import me.karadayi.primalsovereign.Primalsovereign;
 import me.karadayi.primalsovereign.entity.AcrocanthosaurusEntity;
+import me.karadayi.primalsovereign.entity.CyclopsUtahraptorEntity;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -58,8 +59,30 @@ public final class BossIntroClientController {
     private static int totalTicks = 0;
     private static boolean active = false;
     private static boolean phase2Mode = false;
+    private static boolean cyclopsMode = false;
+    private static boolean cyclopsPhase2Mode = false;
+    private static Vec3 cyclopsCarPos = Vec3.ZERO;
+    private static Vec3 cyclopsPerchPos = Vec3.ZERO;
+    private static Vec3 cyclopsLandPos = Vec3.ZERO;
+    private static Vec3 cyclopsP2CarPos = Vec3.ZERO;
+    private static Vec3 cyclopsP2CommsPos = Vec3.ZERO;
+    private static Vec3 cyclopsP2CenterPos = Vec3.ZERO;
     private static float shakeIntensity = 0.0F;
     private static float sideSign = 1.0F;
+
+    // Cyclops Phase 2 pack summon cutscene timeline (176 ticks = 8.8s)
+    private static final int CYCP2_ROAR_END = 46;
+    private static final int CYCP2_CAR_END = 102;
+    private static final int CYCP2_COMMS_END = 158;
+
+    // Cyclops helipad ambush cutscene timeline (175 ticks = 8.75s)
+    private static final int CYC_CAR_END = 38;
+    private static final int CYC_PERCH_ROAR_PEAK = 54;
+    private static final int CYC_CHARGE_START = 86;
+    private static final int CYC_JUMP_START = 101;
+    private static final int CYC_LAND_TICK = 120;
+    private static final int CYC_THREAT_START = 145;
+    private static final int CYC_RETURN_START = 158;
 
     // Ambient combat camera tremor (footsteps, stomps, roars, impacts)
     private static float combatShakeIntensity = 0.0F;
@@ -108,8 +131,23 @@ public final class BossIntroClientController {
         totalTicks = Math.max(100, durationTicks);
         active = true;
         phase2Mode = false;
+        cyclopsMode = false;
         shakeIntensity = 0.0F;
         sideSign = (entityId % 2 == 0) ? 1.0F : -1.0F;
+    }
+
+    public static void startCyclopsIntro(int entityId, Vec3 carPos, Vec3 perchPos, Vec3 landPos, int durationTicks) {
+        bossEntityId = entityId;
+        elapsedTicks = 0;
+        totalTicks = Math.max(120, durationTicks);
+        active = true;
+        phase2Mode = false;
+        cyclopsMode = true;
+        cyclopsCarPos = carPos;
+        cyclopsPerchPos = perchPos;
+        cyclopsLandPos = landPos;
+        shakeIntensity = 0.0F;
+        sideSign = 1.0F;
     }
 
     public static void startPhase2(int entityId, int durationTicks) {
@@ -118,6 +156,24 @@ public final class BossIntroClientController {
         totalTicks = Math.max(60, durationTicks);
         active = true;
         phase2Mode = true;
+        cyclopsMode = false;
+        cyclopsPhase2Mode = false;
+        shakeIntensity = 0.0F;
+        sideSign = 1.0F;
+    }
+
+    public static void startCyclopsPhase2(int entityId, Vec3 carBreachPos, Vec3 commsBreachPos,
+                                          Vec3 centerPos, int durationTicks) {
+        bossEntityId = entityId;
+        elapsedTicks = 0;
+        totalTicks = Math.max(120, durationTicks);
+        active = true;
+        phase2Mode = false;
+        cyclopsMode = false;
+        cyclopsPhase2Mode = true;
+        cyclopsP2CarPos = carBreachPos;
+        cyclopsP2CommsPos = commsBreachPos;
+        cyclopsP2CenterPos = centerPos;
         shakeIntensity = 0.0F;
         sideSign = 1.0F;
     }
@@ -125,6 +181,8 @@ public final class BossIntroClientController {
     public static void stopIntro() {
         active = false;
         phase2Mode = false;
+        cyclopsMode = false;
+        cyclopsPhase2Mode = false;
         bossEntityId = -1;
         elapsedTicks = 0;
         totalTicks = 0;
@@ -152,13 +210,29 @@ public final class BossIntroClientController {
             return null;
         }
         Entity entity = mc.level.getEntity(bossEntityId);
-        if (!(entity instanceof AcrocanthosaurusEntity boss) || !boss.isAlive()) {
+        float t = elapsedTicks + partialTick;
+        if (t >= totalTicks) {
             stopIntro();
             return null;
         }
 
-        float t = elapsedTicks + partialTick;
-        if (t >= totalTicks) {
+        if (cyclopsPhase2Mode) {
+            if (!(entity instanceof CyclopsUtahraptorEntity boss) || !boss.isAlive()) {
+                stopIntro();
+                return null;
+            }
+            return computeCyclopsPhase2CameraPose(level, cameraEntity, player, boss, t, partialTick);
+        }
+
+        if (cyclopsMode) {
+            if (!(entity instanceof CyclopsUtahraptorEntity boss) || !boss.isAlive()) {
+                stopIntro();
+                return null;
+            }
+            return computeCyclopsCameraPose(level, cameraEntity, player, boss, t, partialTick);
+        }
+
+        if (!(entity instanceof AcrocanthosaurusEntity boss) || !boss.isAlive()) {
             stopIntro();
             return null;
         }
@@ -281,6 +355,19 @@ public final class BossIntroClientController {
         return new CameraPose(camPos, yaw, Mth.clamp(pitch, -80.0F, 80.0F));
     }
 
+    private static Vec3 ensureAboveGround(BlockGetter level, Vec3 camPos, Entity entity, double minClearance) {
+        Vec3 top = new Vec3(camPos.x, camPos.y + 2.5D, camPos.z);
+        Vec3 bottom = new Vec3(camPos.x, camPos.y - 1.5D, camPos.z);
+        HitResult hit = level.clip(new ClipContext(top, bottom, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, entity));
+        if (hit.getType() != HitResult.Type.MISS) {
+            double minY = hit.getLocation().y + minClearance;
+            if (camPos.y < minY) {
+                return new Vec3(camPos.x, minY, camPos.z);
+            }
+        }
+        return camPos;
+    }
+
     private static Vec3 clipCameraPosition(BlockGetter level, Vec3 from, Vec3 desired, Entity entity) {
         HitResult hit = level
                 .clip(new ClipContext(from, desired, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, entity));
@@ -327,7 +414,22 @@ public final class BossIntroClientController {
         // Keep the player's gaze locked up toward the Acrocanthosaurus so mouse
         // movement never bends their head down
         Entity bossEnt = mc.level.getEntity(bossEntityId);
-        if (bossEnt instanceof AcrocanthosaurusEntity boss && boss.isAlive()) {
+        if (cyclopsMode && bossEnt instanceof CyclopsUtahraptorEntity boss && boss.isAlive()) {
+            Vec3 eye = mc.player.getEyePosition();
+            Vec3 target = (elapsedTicks < CYC_JUMP_START ? cyclopsPerchPos : boss.position()).add(0.0D, 2.0D, 0.0D);
+            Vec3 diff = target.subtract(eye);
+            double horiz = Math.sqrt(diff.x * diff.x + diff.z * diff.z);
+            float desiredYaw = (float) (Mth.atan2(diff.z, diff.x) * Mth.RAD_TO_DEG) - 90.0F;
+            float desiredPitch = Mth.clamp((float) (-(Mth.atan2(diff.y, horiz) * Mth.RAD_TO_DEG)), -40.0F, 15.0F);
+            mc.player.setYRot(desiredYaw);
+            mc.player.yRotO = desiredYaw;
+            mc.player.yHeadRot = desiredYaw;
+            mc.player.yHeadRotO = desiredYaw;
+            mc.player.yBodyRot = desiredYaw;
+            mc.player.yBodyRotO = desiredYaw;
+            mc.player.setXRot(desiredPitch);
+            mc.player.xRotO = desiredPitch;
+        } else if (bossEnt instanceof AcrocanthosaurusEntity boss && boss.isAlive()) {
             Vec3 eye = mc.player.getEyePosition();
             Vec3 target = boss.position().add(0.0D, 3.8D, 0.0D);
             Vec3 diff = target.subtract(eye);
@@ -344,7 +446,27 @@ public final class BossIntroClientController {
             mc.player.xRotO = desiredPitch;
         }
 
-        if (phase2Mode) {
+        if (cyclopsPhase2Mode) {
+            if (elapsedTicks == 14) {
+                shakeIntensity = 1.25F;
+            } else if (elapsedTicks > 14 && elapsedTicks < 34) {
+                shakeIntensity = Math.max(shakeIntensity, 0.45F);
+            } else if (elapsedTicks == CYCP2_ROAR_END + 2 || elapsedTicks == CYCP2_CAR_END + 2) {
+                shakeIntensity = Math.max(shakeIntensity, 0.30F);
+            }
+        } else if (cyclopsMode) {
+            if (elapsedTicks == 2 || elapsedTicks == 6) {
+                shakeIntensity = Math.max(shakeIntensity, 0.35F);
+            } else if (elapsedTicks == CYC_PERCH_ROAR_PEAK) {
+                shakeIntensity = 1.05F;
+            } else if (elapsedTicks > CYC_PERCH_ROAR_PEAK && elapsedTicks < CYC_PERCH_ROAR_PEAK + 14) {
+                shakeIntensity = Math.max(shakeIntensity, 0.45F);
+            } else if (elapsedTicks == CYC_LAND_TICK) {
+                shakeIntensity = 1.55F;
+            } else if (elapsedTicks > CYC_LAND_TICK && elapsedTicks < CYC_LAND_TICK + 14) {
+                shakeIntensity = Math.max(shakeIntensity, 0.55F);
+            }
+        } else if (phase2Mode) {
             if (elapsedTicks == 10) {
                 shakeIntensity = Math.max(shakeIntensity, 0.45F);
             }
@@ -447,18 +569,22 @@ public final class BossIntroClientController {
             gui.fill(0, screenH - barHeight, screenW, screenH, 0xFF000000);
         }
 
-        // Souls-like / Bosses' Rise title card during intro roar2 only
-        float titleStart = ROAR_START + 4.0F;
+        // Souls-like title card during intro roar / threat pose
+        float titleStart = cyclopsMode ? CYC_THREAT_START - 4.0F : ROAR_START + 4.0F;
         float titleEnd = totalTicks - 6.0F;
-        if (!phase2Mode && t >= titleStart && t <= titleEnd) {
+        if (!phase2Mode && !cyclopsPhase2Mode && t >= titleStart && t <= titleEnd) {
             float fadeIn = Mth.clamp((t - titleStart) / 10.0F, 0.0F, 1.0F);
             float fadeOut = Mth.clamp((titleEnd - t) / 12.0F, 0.0F, 1.0F);
             float alpha = smoothstep(Math.min(fadeIn, fadeOut));
             int alphaInt = Mth.clamp((int) (alpha * 255.0F), 4, 255);
 
             Font font = mc.font;
-            Component mainTitle = Component.translatable("cinematic.primalsovereign.acro_intro.title");
-            Component subtitle = Component.translatable("cinematic.primalsovereign.acro_intro.subtitle");
+            Component mainTitle = Component.translatable(cyclopsMode
+                    ? "cinematic.primalsovereign.cyclops_intro.title"
+                    : "cinematic.primalsovereign.acro_intro.title");
+            Component subtitle = Component.translatable(cyclopsMode
+                    ? "cinematic.primalsovereign.cyclops_intro.subtitle"
+                    : "cinematic.primalsovereign.acro_intro.subtitle");
 
             int centerX = screenW / 2;
             int titleY = (int) (screenH * 0.72F);
@@ -491,6 +617,191 @@ public final class BossIntroClientController {
             int hintW = mc.font.width(hint);
             gui.drawString(mc.font, hint, screenW - hintW - 10, screenH - 12, 0x88CCCCCC, false);
         }
+    }
+
+    private static CameraPose computeCyclopsPhase2CameraPose(BlockGetter level, Entity cameraEntity, Player player,
+                                                             CyclopsUtahraptorEntity boss, float t, float partialTick) {
+        Vec3 playerEye = player.getEyePosition(partialTick);
+        Vec3 bossPos = new Vec3(
+                Mth.lerp(partialTick, boss.xo, boss.getX()),
+                Mth.lerp(partialTick, boss.yo, boss.getY()),
+                Mth.lerp(partialTick, boss.zo, boss.getZ()));
+        float bossYaw = Mth.rotLerp(partialTick, boss.yBodyRotO, boss.yBodyRot);
+        Vec3 bossFwd = Vec3.directionFromRotation(0.0F, bossYaw);
+        Vec3 bossRight = new Vec3(-bossFwd.z, 0.0D, bossFwd.x);
+
+        Vec3 camPos;
+        Vec3 lookTarget;
+
+        if (t < CYCP2_ROAR_END) {
+            // Shot 1: Diagonal low-angle close-up on Cyclops unleashing its pack-summon roar
+            // Offset laterally so the camera never clips inside the player's head/helmet in close combat
+            float p = smoothstep(t / (float) CYCP2_ROAR_END);
+            camPos = bossPos
+                    .add(bossFwd.scale(Mth.lerp(p, 5.8D, 5.0D)))
+                    .add(bossRight.scale(Mth.lerp(p, 3.8D, 2.9D)))
+                    .add(0.0D, Mth.lerp(p, 2.0D, 2.25D), 0.0D);
+            lookTarget = bossPos.add(bossFwd.scale(0.8D)).add(0.0D, Mth.lerp(p, 2.0D, 2.45D), 0.0D);
+        } else if (t < CYCP2_CAR_END) {
+            // Shot 2: Hard cut to the right breach & overturned vehicle (1 minion perched cleanly on top + 2 entering)
+            float p = smoothstep((t - CYCP2_ROAR_END) / (float) (CYCP2_CAR_END - CYCP2_ROAR_END));
+            Vec3 toCenter = cyclopsP2CenterPos.subtract(cyclopsP2CarPos);
+            Vec3 dirIn = new Vec3(toCenter.x, 0.0D, toCenter.z);
+            dirIn = dirIn.lengthSqr() > 1.0E-4D ? dirIn.normalize() : new Vec3(-1.0D, 0.0D, 0.0D);
+            Vec3 side = new Vec3(-dirIn.z, 0.0D, dirIn.x);
+            camPos = cyclopsP2CarPos
+                    .add(dirIn.scale(Mth.lerp(p, 12.2D, 10.6D)))
+                    .add(side.scale(Mth.lerp(p, -2.6D, -1.2D)))
+                    .add(0.0D, Mth.lerp(p, 3.0D, 2.7D), 0.0D);
+            lookTarget = cyclopsP2CarPos.add(side.scale(0.8D)).add(0.0D, 2.15D, 0.0D);
+        } else if (t < CYCP2_COMMS_END) {
+            // Shot 3: Whip cut to the fallen comms outpost breach (1 inside, 1 on broken wall blocks, 1 entering)
+            float p = smoothstep((t - CYCP2_CAR_END) / (float) (CYCP2_COMMS_END - CYCP2_CAR_END));
+            Vec3 toCenter = cyclopsP2CenterPos.subtract(cyclopsP2CommsPos);
+            Vec3 dirIn = new Vec3(toCenter.x, 0.0D, toCenter.z);
+            dirIn = dirIn.lengthSqr() > 1.0E-4D ? dirIn.normalize() : new Vec3(1.0D, 0.0D, 0.0D);
+            Vec3 side = new Vec3(-dirIn.z, 0.0D, dirIn.x);
+            camPos = cyclopsP2CommsPos
+                    .add(dirIn.scale(Mth.lerp(p, 12.6D, 10.8D)))
+                    .add(side.scale(Mth.lerp(p, 2.8D, 1.4D)))
+                    .add(0.0D, Mth.lerp(p, 3.1D, 2.8D), 0.0D);
+            lookTarget = cyclopsP2CommsPos.add(side.scale(-0.6D)).add(0.0D, 2.25D, 0.0D);
+        } else {
+            // Shot 4: Smooth return to the player's eyes with the pack closing into formation
+            float p = smoothstep((t - CYCP2_COMMS_END) / (float) Math.max(1, totalTicks - CYCP2_COMMS_END));
+            Vec3 toCenter = cyclopsP2CenterPos.subtract(cyclopsP2CommsPos);
+            Vec3 dirIn = new Vec3(toCenter.x, 0.0D, toCenter.z);
+            dirIn = dirIn.lengthSqr() > 1.0E-4D ? dirIn.normalize() : new Vec3(1.0D, 0.0D, 0.0D);
+            Vec3 side = new Vec3(-dirIn.z, 0.0D, dirIn.x);
+            Vec3 commsEndCam = cyclopsP2CommsPos.add(dirIn.scale(10.8D)).add(side.scale(1.4D)).add(0.0D, 2.5D, 0.0D);
+            Vec3 commsEndLook = cyclopsP2CommsPos.add(side.scale(-0.6D)).add(0.0D, 2.25D, 0.0D);
+            camPos = lerpVec(commsEndCam, playerEye, p);
+            Vec3 playerLookDir = Vec3.directionFromRotation(player.getViewXRot(partialTick), player.getViewYRot(partialTick));
+            lookTarget = lerpVec(commsEndLook, playerEye.add(playerLookDir.scale(10.0D)), p);
+        }
+
+        camPos = clipCameraPosition(level, lookTarget, camPos, cameraEntity);
+
+        float yawShake = 0.0F;
+        float pitchShake = 0.0F;
+        if (shakeIntensity > 0.01F) {
+            double phase = (elapsedTicks + partialTick) * 2.5D;
+            yawShake = (float) (Math.sin(phase * 1.8D) * shakeIntensity * 2.1D);
+            pitchShake = (float) (Math.cos(phase * 2.4D) * shakeIntensity * 1.6D);
+            camPos = camPos.add(0.0D, Math.sin(phase * 2.9D) * shakeIntensity * 0.10D, 0.0D);
+        }
+
+        // Prevent the camera from ever dipping below the terrain or helipad steps during the roar or shake
+        camPos = ensureAboveGround(level, camPos, cameraEntity, 0.75D);
+
+        Vec3 delta = lookTarget.subtract(camPos);
+        double horiz = Math.sqrt(delta.x * delta.x + delta.z * delta.z);
+        float yaw = (float) (Mth.atan2(delta.z, delta.x) * Mth.RAD_TO_DEG) - 90.0F + yawShake;
+        float pitch = (float) (-(Mth.atan2(delta.y, horiz) * Mth.RAD_TO_DEG)) + pitchShake;
+
+        return new CameraPose(camPos, yaw, Mth.clamp(pitch, -80.0F, 80.0F));
+    }
+
+    private static CameraPose computeCyclopsCameraPose(BlockGetter level, Entity cameraEntity, Player player,
+                                                       CyclopsUtahraptorEntity boss, float t, float partialTick) {
+        Vec3 playerEye = player.getEyePosition(partialTick);
+        Vec3 bossPos = new Vec3(
+                Mth.lerp(partialTick, boss.xo, boss.getX()),
+                Mth.lerp(partialTick, boss.yo, boss.getY()),
+                Mth.lerp(partialTick, boss.zo, boss.getZ()));
+
+        Vec3 camPos;
+        Vec3 lookTarget;
+
+        Vec3 toCar = cyclopsCarPos.subtract(playerEye);
+        Vec3 carDir = toCar.lengthSqr() > 1.0E-4D ? toCar.normalize() : new Vec3(1.0D, 0.0D, 0.0D);
+
+        Vec3 toPerch = cyclopsPerchPos.add(0.0D, 1.8D, 0.0D).subtract(playerEye);
+        Vec3 perchDir = toPerch.lengthSqr() > 1.0E-4D ? toPerch.normalize() : new Vec3(0.0D, 0.0D, -1.0D);
+
+        Vec3 toLand = cyclopsLandPos.add(0.0D, 2.0D, 0.0D).subtract(playerEye);
+        Vec3 landHoriz = new Vec3(toLand.x, 0.0D, toLand.z);
+        if (landHoriz.lengthSqr() < 1.0E-4D) {
+            landHoriz = new Vec3(0.0D, 0.0D, -1.0D);
+        } else {
+            landHoriz = landHoriz.normalize();
+        }
+        Vec3 landRight = new Vec3(-landHoriz.z, 0.0D, landHoriz.x);
+
+        if (t < CYC_CAR_END) {
+            // Shot 1: Abrupt whip-snap to the empty overturned vehicle on the right, slow tense push-in
+            float snapP = smoothstep(Mth.clamp(t / 5.0F, 0.0F, 1.0F));
+            float pushP = smoothstep(t / (float) CYC_CAR_END);
+            Vec3 playerLookDir = Vec3.directionFromRotation(player.getViewXRot(partialTick), player.getViewYRot(partialTick));
+            Vec3 carFocus = cyclopsCarPos.add(0.0D, 0.5D, 0.0D);
+            camPos = playerEye.add(carDir.scale(Mth.lerp(pushP, 1.2D, 3.8D))).add(0.0D, 0.35D, 0.0D);
+            lookTarget = lerpVec(playerEye.add(playerLookDir.scale(8.0D)), carFocus, snapP);
+        } else if (t < CYC_CHARGE_START) {
+            // Shot 2: Close dramatic low-angle shot right below the rear wall framing the perched raptor's full figure
+            float panP = smoothstep(Mth.clamp((t - CYC_CAR_END) / 7.0F, 0.0F, 1.0F));
+            float holdP = smoothstep((t - CYC_CAR_END) / (float) (CYC_CHARGE_START - CYC_CAR_END));
+            Vec3 carCamEnd = playerEye.add(carDir.scale(3.8D)).add(0.0D, 0.35D, 0.0D);
+            Vec3 perchLook = cyclopsPerchPos.add(0.0D, 1.85D, 0.0D);
+            // Move close to the wall (8.6 -> 6.6 blocks IN FRONT of the raptor inside the arena, looking upward)
+            Vec3 perchCam = cyclopsPerchPos
+                    .subtract(landHoriz.scale(Mth.lerp(holdP, 8.6D, 6.6D)))
+                    .add(landRight.scale(Mth.lerp(holdP, 2.2D, 1.4D)))
+                    .add(0.0D, Mth.lerp(holdP, -0.4D, 0.4D), 0.0D);
+            camPos = lerpVec(carCamEnd, perchCam, panP);
+            lookTarget = lerpVec(cyclopsCarPos.add(0.0D, 0.5D, 0.0D), perchLook, panP);
+        } else if (t < CYC_JUMP_START) {
+            // Shot 3: Tight anticipation shot showing the crouched raptor coiling up before the leap
+            float p = smoothstep((t - CYC_CHARGE_START) / (float) (CYC_JUMP_START - CYC_CHARGE_START));
+            camPos = cyclopsPerchPos
+                    .subtract(landHoriz.scale(Mth.lerp(p, 6.6D, 5.8D)))
+                    .add(landRight.scale(Mth.lerp(p, 1.4D, 2.4D)))
+                    .add(0.0D, Mth.lerp(p, 0.4D, 0.7D), 0.0D);
+            lookTarget = cyclopsPerchPos.add(0.0D, Mth.lerp(p, 1.85D, 1.45D), 0.0D);
+        } else if (t < CYC_LAND_TICK) {
+            // Shot 4: Close dynamic side-front tracking shot flying alongside the leaping raptor down to the helipad
+            float p = (t - CYC_JUMP_START) / (float) (CYC_LAND_TICK - CYC_JUMP_START);
+            float eased = smoothstep(p);
+            Vec3 trackCam = bossPos
+                    .add(landRight.scale(Mth.lerp(eased, 5.2D, 4.4D)))
+                    .subtract(landHoriz.scale(Mth.lerp(eased, 3.2D, 2.6D)))
+                    .add(0.0D, Mth.lerp(eased, 0.8D, 1.1D), 0.0D);
+            Vec3 shoulderEnd = playerEye.subtract(landHoriz.scale(2.1D)).add(landRight.scale(1.1D)).add(0.0D, 0.55D, 0.0D);
+            float blendToShoulder = smoothstep(Mth.clamp((p - 0.65F) / 0.35F, 0.0F, 1.0F));
+            camPos = lerpVec(trackCam, shoulderEnd, blendToShoulder);
+            lookTarget = bossPos.add(0.0D, 1.65D, 0.0D);
+        } else if (t < CYC_RETURN_START) {
+            // Shot 5: Heroic low-angle close shot watching heavy landing -> rising threat_pose + title card
+            float p = smoothstep((t - CYC_LAND_TICK) / (float) (CYC_RETURN_START - CYC_LAND_TICK));
+            Vec3 shoulderStart = playerEye.subtract(landHoriz.scale(2.1D)).add(landRight.scale(1.1D)).add(0.0D, 0.55D, 0.0D);
+            Vec3 shoulderEnd = playerEye.subtract(landHoriz.scale(1.3D)).add(landRight.scale(0.55D)).add(0.0D, 0.35D, 0.0D);
+            camPos = lerpVec(shoulderStart, shoulderEnd, p);
+            lookTarget = cyclopsLandPos.add(0.0D, Mth.lerp(p, 1.25D, 2.05D), 0.0D);
+        } else {
+            // Shot 6: Smooth glide back to player's eyes
+            float p = smoothstep((t - CYC_RETURN_START) / (float) Math.max(1, totalTicks - CYC_RETURN_START));
+            Vec3 shoulderEnd = playerEye.subtract(landHoriz.scale(1.3D)).add(landRight.scale(0.55D)).add(0.0D, 0.35D, 0.0D);
+            camPos = lerpVec(shoulderEnd, playerEye, p);
+            Vec3 playerLookDir = Vec3.directionFromRotation(player.getViewXRot(partialTick), player.getViewYRot(partialTick));
+            lookTarget = lerpVec(cyclopsLandPos.add(0.0D, 2.05D, 0.0D), playerEye.add(playerLookDir.scale(10.0D)), p);
+        }
+
+        camPos = clipCameraPosition(level, lookTarget, camPos, cameraEntity);
+
+        float yawShake = 0.0F;
+        float pitchShake = 0.0F;
+        if (shakeIntensity > 0.01F) {
+            double phase = (elapsedTicks + partialTick) * 2.5D;
+            yawShake = (float) (Math.sin(phase * 1.8D) * shakeIntensity * 2.3D);
+            pitchShake = (float) (Math.cos(phase * 2.4D) * shakeIntensity * 1.7D);
+            camPos = camPos.add(0.0D, Math.sin(phase * 2.9D) * shakeIntensity * 0.12D, 0.0D);
+        }
+
+        Vec3 delta = lookTarget.subtract(camPos);
+        double horiz = Math.sqrt(delta.x * delta.x + delta.z * delta.z);
+        float yaw = (float) (Mth.atan2(delta.z, delta.x) * Mth.RAD_TO_DEG) - 90.0F + yawShake;
+        float pitch = (float) (-(Mth.atan2(delta.y, horiz) * Mth.RAD_TO_DEG)) + pitchShake;
+
+        return new CameraPose(camPos, yaw, Mth.clamp(pitch, -80.0F, 80.0F));
     }
 
     private static float smoothstep(float x) {

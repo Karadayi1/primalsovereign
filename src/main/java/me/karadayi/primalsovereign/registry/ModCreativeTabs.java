@@ -23,12 +23,19 @@ public final class ModCreativeTabs {
                     .displayItems((parameters, output) -> {
                         output.accept(ModItems.ACRO_SHIELD.get());
                         output.accept(ModItems.ACRO_AXE.get());
+                        output.accept(ModItems.UTAHRAPTOR_PONCHO.get());
                         output.accept(ModItems.ACRO_DORSAL_SCALE.get());
                         output.accept(ModItems.ACRO_FANG.get());
+                        output.accept(ModItems.UTAHRAPTOR_FEATHER.get());
+                        output.accept(ModItems.UTAHRAPTOR_CLAW.get());
                         output.accept(ModItems.CRANEO_TRICERATOPS.get());
                         output.accept(ModItems.COSTILLAR_GIGANTE.get());
                         output.accept(ModItems.HUESOS_SUELTOS.get());
+                        output.accept(ModItems.VEHICULO_MILITAR_VOLCADO.get());
+                        output.accept(ModItems.PUESTO_COMUNICACIONES_CAIDO.get());
                         output.accept(ModItems.ACROCANTHOSAURUS_SPAWN_EGG.get());
+                        output.accept(ModItems.CYCLOPS_UTAHRAPTOR_SPAWN_EGG.get());
+                        output.accept(ModItems.UTAHRAPTOR_MINION_SPAWN_EGG.get());
                         output.accept(ModItems.PREHISTORIC_EXPLORER_SPAWN_EGG.get());
                     })
                     .build());

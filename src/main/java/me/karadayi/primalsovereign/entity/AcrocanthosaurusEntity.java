@@ -1,8 +1,11 @@
 package me.karadayi.primalsovereign.entity;
 
+import me.karadayi.primalsovereign.Config;
+import me.karadayi.primalsovereign.Primalsovereign;
 import me.karadayi.primalsovereign.network.ModNetwork;
 import me.karadayi.primalsovereign.registry.ModEffects;
 import me.karadayi.primalsovereign.registry.ModSounds;
+import net.minecraft.advancements.Advancement;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.BlockParticleOption;
@@ -12,6 +15,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerBossEvent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -49,15 +53,8 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
-import net.minecraftforge.entity.PartEntity;
-import software.bernie.geckolib.animatable.GeoEntity;
-import software.bernie.geckolib.core.animatable.instance.AnimatableInstanceCache;
-import software.bernie.geckolib.core.animation.AnimatableManager;
-import software.bernie.geckolib.core.animation.AnimationController;
-import software.bernie.geckolib.core.animation.AnimationState;
-import software.bernie.geckolib.core.animation.RawAnimation;
-import software.bernie.geckolib.core.object.PlayState;
-import software.bernie.geckolib.util.GeckoLibUtil;
+import mod.azure.azurelib.hitbox.AzHitboxHolder;
+import mod.azure.azurelib.hitbox.AzHitboxSet;
 
 import java.util.EnumSet;
 import java.util.HashMap;
@@ -69,10 +66,10 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Acrocanthosaurus boss entity with 2-phase GeckoLib combat animations,
- * boss bar, boulder throw, charge with stun, and optional sleeping intro state.
+ * Acrocanthosaurus boss entity with 2-phase AzureLib combat animations,
+ * bone-tracked hitboxes, boss bar, boulder throw, charge with stun, and optional sleeping intro state.
  */
-public class AcrocanthosaurusEntity extends Monster implements GeoEntity {
+public class AcrocanthosaurusEntity extends Monster implements AzHitboxHolder {
     private static final EntityDataAccessor<Boolean> DATA_SLEEPING = SynchedEntityData
             .defineId(AcrocanthosaurusEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> DATA_PHASE_2 = SynchedEntityData
@@ -84,16 +81,21 @@ public class AcrocanthosaurusEntity extends Monster implements GeoEntity {
     private static final EntityDataAccessor<Boolean> DATA_PHASE2_EYES = SynchedEntityData
             .defineId(AcrocanthosaurusEntity.class, EntityDataSerializers.BOOLEAN);
 
-    private static final RawAnimation ANIM_IDLE_SLEEP = RawAnimation.begin().thenLoop("idle");
-    private static final RawAnimation ANIM_IDLE_COMBAT = RawAnimation.begin().thenLoop("idle_combat");
-    private static final RawAnimation ANIM_WALK = RawAnimation.begin().thenLoop("walk");
-    private static final RawAnimation ANIM_RUN = RawAnimation.begin().thenLoop("animation.run");
-    private static final RawAnimation ANIM_SHIELD_WALK = RawAnimation.begin().thenLoop("shield_walk");
-    private static final RawAnimation ANIM_TURN_LEFT = RawAnimation.begin().thenLoop("turn_left");
-    private static final RawAnimation ANIM_TURN_RIGHT = RawAnimation.begin().thenLoop("turn_right");
-    private static final RawAnimation ANIM_CHARGE = RawAnimation.begin().thenLoop("charge");
-    private static final RawAnimation ANIM_GRAB_DRAG = RawAnimation.begin().thenLoop("grab_drag");
-    private static final RawAnimation ANIM_DEATH = RawAnimation.begin().thenPlayAndHold("death");
+    private static final AzHitboxSet HITBOXES = AzHitboxSet.builder()
+            .add("body_1")
+            .add("body_2")
+            .add("head_1", h -> h.damageMultiplier(1.15F).tag("head"))
+            .add("head_super", h -> h.damageMultiplier(1.15F).tag("head"))
+            .add("head_infer", h -> h.damageMultiplier(1.15F).tag("head"))
+            .add("line", h -> h.damageMultiplier(0.90F).tag("tail"))
+            .add("line2", h -> h.damageMultiplier(0.85F).tag("tail"))
+            .add("line3", h -> h.damageMultiplier(0.80F).tag("tail"))
+            .add("leg_right")
+            .add("leg_right_4")
+            .add("leg_left")
+            .add("leg_left_4")
+            .keepEntityBox(false)
+            .build();
 
     private static final int COMBO_NONE = 0;
     private static final int COMBO_BACK_PUNISH = 1;
@@ -104,9 +106,6 @@ public class AcrocanthosaurusEntity extends Monster implements GeoEntity {
     private static final int COMBO_P2_WILD_HUNT = 6;
     private static final boolean ENABLE_COMBO_3 = true;
 
-    private static final Map<String, RawAnimation> ACTION_ANIMS = new HashMap<>();
-
-    private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
     private final ServerBossEvent bossEvent = new ServerBossEvent(
             this.getDisplayName(),
             BossEvent.BossBarColor.RED,
@@ -146,18 +145,6 @@ public class AcrocanthosaurusEntity extends Monster implements GeoEntity {
     private int clientWakeTicks = 0;
     private float prevClientTurnLean = 0.0F;
     private float clientTurnLean = 0.0F;
-    private String lastClientAction = "";
-
-    // Multi-part anatomical hitboxes (Ender Dragon style)
-    private final AcroPartEntity partTorso;
-    private final AcroPartEntity partNeck;
-    private final AcroPartEntity partHead;
-    private final AcroPartEntity partTail1;
-    private final AcroPartEntity partTail2;
-    private final AcroPartEntity partTail3;
-    private final AcroPartEntity partLegRight;
-    private final AcroPartEntity partLegLeft;
-    private final AcroPartEntity[] subParts;
 
     public AcrocanthosaurusEntity(EntityType<? extends Monster> type, Level level) {
         super(type, level);
@@ -165,145 +152,15 @@ public class AcrocanthosaurusEntity extends Monster implements GeoEntity {
         this.setMaxUpStep(1.5F);
         this.setPersistenceRequired();
         this.moveControl = new AcroMoveControl(this);
-
-        this.partTorso = new AcroPartEntity(this, "torso", 2.7F, 2.5F, 1.0F);
-        this.partNeck = new AcroPartEntity(this, "neck", 1.9F, 1.8F, 1.0F);
-        this.partHead = new AcroPartEntity(this, "head", 2.0F, 1.9F, 1.15F);
-        this.partTail1 = new AcroPartEntity(this, "tail_1", 1.9F, 1.7F, 0.90F);
-        this.partTail2 = new AcroPartEntity(this, "tail_2", 1.5F, 1.3F, 0.85F);
-        this.partTail3 = new AcroPartEntity(this, "tail_3", 1.2F, 1.0F, 0.80F);
-        this.partLegRight = new AcroPartEntity(this, "leg_right", 1.4F, 2.4F, 1.0F);
-        this.partLegLeft = new AcroPartEntity(this, "leg_left", 1.4F, 2.4F, 1.0F);
-        this.subParts = new AcroPartEntity[] {
-                this.partTorso, this.partNeck, this.partHead,
-                this.partTail1, this.partTail2, this.partTail3,
-                this.partLegRight, this.partLegLeft
-        };
-        this.setId(ENTITY_COUNTER.getAndAdd(this.subParts.length + 1) + 1);
     }
 
     @Override
-    public void setId(int id) {
-        super.setId(id);
-        for (int i = 0; i < this.subParts.length; i++) {
-            this.subParts[i].setId(id + i + 1);
-        }
+    public AzHitboxSet getHitboxSet() {
+        return HITBOXES;
     }
 
-    @Override
-    public boolean isMultipartEntity() {
-        return true;
-    }
-
-    @Override
-    public PartEntity<?>[] getParts() {
-        return this.subParts;
-    }
-
-    public boolean hurtFromPart(AcroPartEntity part, DamageSource source, float amount) {
-        if (this.invulnerableTime > 10) {
-            return false;
-        }
-        return this.hurt(source, amount * part.damageMultiplier);
-    }
-
-    private void updatePartPositions() {
-        float effectiveYaw = this.yBodyRot;
-        if (this.isShielding() && this.getCurrentAction().isEmpty()) {
-            effectiveYaw = Mth.wrapDegrees(this.yBodyRot + 75.0F);
-        }
-        Vec3 forward = Vec3.directionFromRotation(0.0F, effectiveYaw);
-        Vec3 right = new Vec3(-forward.z, 0.0D, forward.x);
-
-        String action = this.getCurrentAction();
-        double headFwd = 4.2D;
-        double headY = 3.55D;
-        double neckFwd = 2.35D;
-        double neckY = 3.20D;
-        double torsoY = 2.55D;
-        double tail1Y = 3.15D;
-        double tail2Y = 3.45D;
-        double tail3Y = 3.65D;
-        double tailSide = 0.0D;
-
-        if (this.isSleeping()) {
-            headFwd = 3.8D;
-            headY = 0.65D;
-            neckY = 1.0D;
-            torsoY = 0.85D;
-            tail1Y = 0.95D;
-            tail2Y = 0.85D;
-            tail3Y = 0.75D;
-        } else if ("ground_slam_stuck".equals(action)) {
-            headFwd = 4.0D;
-            headY = 0.40D;
-            neckY = 1.75D;
-            torsoY = 2.20D;
-            tail1Y = 3.40D;
-            tail2Y = 3.70D;
-            tail3Y = 3.90D;
-        } else if ("body_slam".equals(action) || "recover_standup".equals(action)) {
-            headFwd = 4.1D;
-            headY = 0.70D;
-            neckY = 1.10D;
-            torsoY = 0.80D;
-            tail1Y = 1.00D;
-            tail2Y = 0.95D;
-            tail3Y = 0.90D;
-        } else if ("grab_drag".equals(action)) {
-            headFwd = 3.9D;
-            headY = 0.50D;
-            neckY = 1.75D;
-            torsoY = 2.15D;
-        } else if ("recover_tired".equals(action)) {
-            headFwd = 3.9D;
-            headY = 1.65D;
-            neckY = 2.35D;
-            torsoY = 2.35D;
-        } else if ("rugido_2".equals(action)) {
-            headFwd = 2.6D;
-            headY = 5.4D;
-            neckFwd = 1.7D;
-            neckY = 4.2D;
-            torsoY = 2.9D;
-            tail1Y = 2.4D;
-            tail2Y = 2.1D;
-            tail3Y = 1.8D;
-        } else if ("tail_whip_right".equals(action)) {
-            tailSide = 1.8D;
-        } else if ("tail_whip_left".equals(action)) {
-            tailSide = -1.8D;
-        }
-
-        double bx = this.getX();
-        double by = this.getY();
-        double bz = this.getZ();
-
-        this.partTorso.movePartTo(bx + forward.x * 0.25D, by + torsoY, bz + forward.z * 0.25D);
-        this.partNeck.movePartTo(bx + forward.x * neckFwd, by + neckY, bz + forward.z * neckFwd);
-        this.partHead.movePartTo(bx + forward.x * headFwd, by + headY, bz + forward.z * headFwd);
-
-        this.partTail1.movePartTo(
-                bx - forward.x * 2.3D + right.x * (tailSide * 0.35D),
-                by + tail1Y,
-                bz - forward.z * 2.3D + right.z * (tailSide * 0.35D));
-        this.partTail2.movePartTo(
-                bx - forward.x * 4.3D + right.x * (tailSide * 0.75D),
-                by + tail2Y,
-                bz - forward.z * 4.3D + right.z * (tailSide * 0.75D));
-        this.partTail3.movePartTo(
-                bx - forward.x * 6.2D + right.x * (tailSide * 1.15D),
-                by + tail3Y,
-                bz - forward.z * 6.2D + right.z * (tailSide * 1.15D));
-
-        this.partLegRight.movePartTo(
-                bx - forward.x * 0.1D + right.x * 1.05D,
-                by,
-                bz - forward.z * 0.1D + right.z * 1.05D);
-        this.partLegLeft.movePartTo(
-                bx - forward.x * 0.1D - right.x * 1.05D,
-                by,
-                bz - forward.z * 0.1D - right.z * 1.05D);
+    public boolean hasClientMoveGrace() {
+        return this.clientMoveGraceTicks > 0;
     }
 
     @Override
@@ -503,7 +360,6 @@ public class AcrocanthosaurusEntity extends Monster implements GeoEntity {
     @Override
     public void aiStep() {
         super.aiStep();
-        this.updatePartPositions();
         if (this.level().isClientSide) {
             double dx = this.getX() - this.xo;
             double dz = this.getZ() - this.zo;
@@ -532,6 +388,15 @@ public class AcrocanthosaurusEntity extends Monster implements GeoEntity {
         this.bossEvent.setVisible(!this.isSleeping() && !this.introActive);
         this.bossEvent.setProgress(this.getHealth() / this.getMaxHealth());
         this.tickTemporaryTerrain();
+
+        if (!this.scaledForPlayers && !this.isDeadOrDying()) {
+            AttributeInstance maxHealthAttr = this.getAttribute(Attributes.MAX_HEALTH);
+            if (maxHealthAttr != null && Math.abs(maxHealthAttr.getBaseValue() - Config.acroMaxHealth) > 0.5D
+                    && this.getHealth() >= this.getMaxHealth() - 1.0F) {
+                maxHealthAttr.setBaseValue(Config.acroMaxHealth);
+                this.setHealth((float) Config.acroMaxHealth);
+            }
+        }
 
         if (this.isDeadOrDying()) {
             return;
@@ -592,12 +457,12 @@ public class AcrocanthosaurusEntity extends Monster implements GeoEntity {
             this.activeCombo = COMBO_NONE;
             this.comboStage = 0;
             this.exitShieldMode(false);
-            this.phase2TransitionActive = true;
+            this.phase2TransitionActive = Config.enableBossCinematics;
             this.getNavigation().stop();
             this.setDeltaMovement(0.0D, this.getDeltaMovement().y, 0.0D);
             this.faceTargetSmooth(180.0F);
             this.startAction("pose_intimidante", 25);
-            if (this.level() instanceof ServerLevel serverLevel) {
+            if (Config.enableBossCinematics && this.level() instanceof ServerLevel serverLevel) {
                 AABB notifyBox = this.getBoundingBox().inflate(48.0D);
                 for (ServerPlayer sp : serverLevel.getEntitiesOfClass(ServerPlayer.class, notifyBox)) {
                     ModNetwork.sendBossPhase2(sp, this.getId(), 75);
@@ -674,21 +539,27 @@ public class AcrocanthosaurusEntity extends Monster implements GeoEntity {
             return;
         }
         this.scaledForPlayers = true;
-        AABB arenaBox = this.getBoundingBox().inflate(48.0D);
-        int playerCount = 0;
-        for (Player player : serverLevel.getEntitiesOfClass(Player.class, arenaBox)) {
-            if (player.isAlive() && !player.isCreative() && !player.isSpectator()) {
-                playerCount++;
+        double baseHp = Config.acroMaxHealth;
+        double mult = 1.0D;
+        if (Config.enableMultiplayerScaling) {
+            AABB arenaBox = this.getBoundingBox().inflate(48.0D);
+            int playerCount = 0;
+            for (Player player : serverLevel.getEntitiesOfClass(Player.class, arenaBox)) {
+                if (player.isAlive() && !player.isCreative() && !player.isSpectator()) {
+                    playerCount++;
+                }
+            }
+            if (playerCount > 1) {
+                mult = 1.0D + Config.multiplayerHealthBonusPerPlayer * (playerCount - 1);
             }
         }
-        if (playerCount <= 1) {
-            return;
-        }
-        double mult = 1.0D + 0.45D * (playerCount - 1);
         AttributeInstance maxHealthAttr = this.getAttribute(Attributes.MAX_HEALTH);
         if (maxHealthAttr != null) {
-            double newMax = Math.round(960.0D * mult);
+            double newMax = Math.round(baseHp * mult);
             double prevMax = maxHealthAttr.getBaseValue();
+            if (Math.abs(newMax - prevMax) < 0.5D) {
+                return;
+            }
             maxHealthAttr.setBaseValue(newMax);
             if (this.getHealth() >= prevMax - 1.0F) {
                 this.setHealth((float) newMax);
@@ -706,7 +577,7 @@ public class AcrocanthosaurusEntity extends Monster implements GeoEntity {
         if (shooter instanceof Player p && p.isAlive() && !p.isCreative() && !p.isSpectator()) {
             this.setTarget(p);
         }
-        this.playSound(ModSounds.ACRO_ROAR.get(), 1.6F, 0.90F);
+        this.playSound(ModSounds.ACRO_ROAR_THREAT.get(), 1.6F, 0.90F);
         this.playSound(SoundEvents.ARMOR_EQUIP_NETHERITE, 1.8F, 0.60F);
     }
 
@@ -779,11 +650,13 @@ public class AcrocanthosaurusEntity extends Monster implements GeoEntity {
 
         if (!this.introPlayed && this.level() instanceof ServerLevel serverLevel) {
             this.introPlayed = true;
-            this.introActive = true;
-            // Notify nearby survival/adventure/creative players to play the 164-tick (8.2s) cinematic intro
-            AABB notifyBox = this.getBoundingBox().inflate(48.0D);
-            for (ServerPlayer sp : serverLevel.getEntitiesOfClass(ServerPlayer.class, notifyBox)) {
-                ModNetwork.sendBossIntro(sp, this.getId(), 164);
+            if (Config.enableBossCinematics) {
+                this.introActive = true;
+                // Notify nearby survival/adventure/creative players to play the 164-tick (8.2s) cinematic intro
+                AABB notifyBox = this.getBoundingBox().inflate(48.0D);
+                for (ServerPlayer sp : serverLevel.getEntitiesOfClass(ServerPlayer.class, notifyBox)) {
+                    ModNetwork.sendBossIntro(sp, this.getId(), 164);
+                }
             }
         }
     }
@@ -1020,7 +893,7 @@ public class AcrocanthosaurusEntity extends Monster implements GeoEntity {
                 this.setDeltaMovement(0.0D, this.getDeltaMovement().y, 0.0D);
                 if (this.actionTick == 10) {
                     this.entityData.set(DATA_PHASE2_EYES, true);
-                    this.playSound(ModSounds.ACRO_AMBIENT.get(), 2.2F, 0.78F);
+                    this.playSound(ModSounds.ACRO_INTIMIDATE.get(), 2.2F, 0.92F);
                     this.triggerCameraShake(28.0D, 0.52F, 8);
                 }
                 if (this.actionTick >= this.actionDuration) {
@@ -1055,7 +928,7 @@ public class AcrocanthosaurusEntity extends Monster implements GeoEntity {
                         this.playSound(ModSounds.ACRO_ROAR.get(), 3.8F, 0.92F);
                         this.spawnGroundShockwaveParticles(5.0D);
                     } else {
-                        this.playSound(this.isPhase2() ? ModSounds.ACRO_ROAR_PHASE2.get() : ModSounds.ACRO_ROAR.get(), 4.0F, 1.0F);
+                        this.playSound(this.isPhase2() ? ModSounds.ACRO_ROAR_PHASE2.get() : ModSounds.ACRO_ROAR_THREAT.get(), 4.0F, 1.0F);
                         if (this.introActive) {
                             this.spawnGroundShockwaveParticles(4.0D);
                         }
@@ -1229,7 +1102,7 @@ public class AcrocanthosaurusEntity extends Monster implements GeoEntity {
                 AABB clearBox = this.getBoundingBox().move(dir.scale(1.4D)).inflate(1.2D, 0.8D, 1.2D);
                 for (LivingEntity bystander : this.level().getEntitiesOfClass(LivingEntity.class, clearBox,
                         e -> e != this && e != target && e.isAlive())) {
-                    boolean hurt = bystander.hurt(this.damageSources().mobAttack(this), 5.0F);
+                    boolean hurt = bystander.hurt(this.damageSources().mobAttack(this), this.scaleDmg(5.0F));
                     this.applyControlledKnockback(bystander, 1.65D, 0.32D, hurt);
                 }
 
@@ -1267,7 +1140,7 @@ public class AcrocanthosaurusEntity extends Monster implements GeoEntity {
                     this.faceTargetSmooth(14.0F);
                 }
                 if (this.actionTick == 4) {
-                    this.playSound(ModSounds.ACRO_AMBIENT.get(), 2.0F, 1.05F);
+                    this.playSound(ModSounds.ACRO_ATTACK_GROWL.get(), 2.0F, 1.02F);
                 }
                 if (this.actionTick >= 12 && this.actionTick <= 18) {
                     LivingEntity target = this.getTarget();
@@ -1298,7 +1171,7 @@ public class AcrocanthosaurusEntity extends Monster implements GeoEntity {
                     this.faceTargetSmooth(6.0F);
                 }
                 if (this.actionTick == 4) {
-                    this.playSound(ModSounds.ACRO_ROAR.get(), 2.0F, 0.85F);
+                    this.playSound(ModSounds.ACRO_ATTACK_GROWL.get(), 2.1F, 0.90F);
                 }
                 if (this.actionTick == 16) {
                     this.playSound(ModSounds.ACRO_SLAM.get(), 2.6F, 0.90F);
@@ -1324,7 +1197,7 @@ public class AcrocanthosaurusEntity extends Monster implements GeoEntity {
                     } else {
                         this.dragYaw = this.yBodyRot;
                     }
-                    this.playSound(ModSounds.ACRO_ROAR.get(), 2.0F, 0.92F);
+                    this.playSound(ModSounds.ACRO_ATTACK_GROWL.get(), 2.1F, 0.94F);
                 }
                 if (this.actionTick <= 5) {
                     LivingEntity target = this.getTarget();
@@ -1374,7 +1247,7 @@ public class AcrocanthosaurusEntity extends Monster implements GeoEntity {
                 if (crashedIntoTitan || (this.horizontalCollision && this.actionTick > 6)) {
                     this.setDeltaMovement(0.0D, this.getDeltaMovement().y, 0.0D);
                     this.playSound(ModSounds.ACRO_SLAM.get(), 2.2F, 0.92F);
-                    this.playSound(ModSounds.ACRO_HURT.get(), 2.0F, 0.86F);
+                    this.playSound(ModSounds.ACRO_STUN.get(), 2.0F, 0.92F);
                     this.spawnGroundShockwaveParticles(5.0D);
                     this.triggerCameraShake(28.0D, 1.25F, 14);
                     this.activeCombo = COMBO_NONE;
@@ -1441,6 +1314,9 @@ public class AcrocanthosaurusEntity extends Monster implements GeoEntity {
                 }
             }
             case "charge" -> {
+                if (this.actionTick == 1) {
+                    this.playSound(ModSounds.ACRO_ATTACK_GROWL.get(), 2.1F, 0.92F);
+                }
                 // Slight course correction only during the opening 5 ticks; then commit straight
                 if (this.actionTick <= 5) {
                     LivingEntity target = this.getTarget();
@@ -1483,7 +1359,7 @@ public class AcrocanthosaurusEntity extends Monster implements GeoEntity {
                         break;
                     } else {
                         // Brush aside slimes/animals without aborting the charge
-                        boolean hurt = hit.hurt(this.damageSources().mobAttack(this), 8.0F);
+                        boolean hurt = hit.hurt(this.damageSources().mobAttack(this), this.scaleDmg(8.0F));
                         this.applyControlledKnockback(hit, 0.9D, 0.25D, hurt);
                     }
                 }
@@ -1492,13 +1368,13 @@ public class AcrocanthosaurusEntity extends Monster implements GeoEntity {
                     DamageSource chargeSource = this.damageSources().mobAttack(this);
                     boolean blocked = primaryHit.isDamageSourceBlocked(chargeSource);
                     if (blocked) {
-                        primaryHit.hurt(chargeSource, 22.0F);
+                        primaryHit.hurt(chargeSource, this.scaleDmg(22.0F));
                         this.applyControlledKnockback(primaryHit, 0.8D, 0.0D, false);
                         this.setDeltaMovement(0.0D, this.getDeltaMovement().y, 0.0D);
                         this.activeCombo = COMBO_NONE;
                         this.comboStage = 0;
                         this.startAction("stun", 45);
-                        this.playSound(ModSounds.ACRO_HURT.get(), 2.2F, 0.85F);
+                        this.playSound(ModSounds.ACRO_STUN.get(), 2.2F, 0.92F);
                     } else {
                         this.dealAoEDamage(3.4D, 22.0F, 1.25D, 0.35D);
                         // 2-second impact stun on target + heavy tremor
@@ -1515,7 +1391,7 @@ public class AcrocanthosaurusEntity extends Monster implements GeoEntity {
                     this.comboStage = 0;
                     this.startAction("stun", 45);
                     this.playSound(ModSounds.ACRO_SLAM.get(), 2.0F, 0.90F);
-                    this.playSound(ModSounds.ACRO_HURT.get(), 2.0F, 0.85F);
+                    this.playSound(ModSounds.ACRO_STUN.get(), 2.0F, 0.92F);
                 } else if (this.actionTick >= this.actionDuration) {
                     this.startAction("charge_impact", 15);
                 }
@@ -1578,6 +1454,10 @@ public class AcrocanthosaurusEntity extends Monster implements GeoEntity {
         entity.hurtMarked = true;
     }
 
+    private float scaleDmg(float base) {
+        return Math.max(0.5F, base * (float) Config.acroDamageMultiplier);
+    }
+
     /**
      * Applies normal physical damage and guarantees a fair minimum crushing floor against
      * maxed-out Protection IV armor (without ever one-shotting unenchanted players, since
@@ -1585,6 +1465,8 @@ public class AcrocanthosaurusEntity extends Monster implements GeoEntity {
      */
     private boolean hurtWithCrushingFloor(LivingEntity target, DamageSource source, float physicalDamage,
             float minRealDamage) {
+        physicalDamage = this.scaleDmg(physicalDamage);
+        minRealDamage = minRealDamage > 0.0F ? this.scaleDmg(minRealDamage) : 0.0F;
         float beforeTotal = target.getHealth() + target.getAbsorptionAmount();
         boolean hurt = target.hurt(source, physicalDamage);
         if (hurt && minRealDamage > 0.0F && target.isAlive()) {
@@ -1679,7 +1561,7 @@ public class AcrocanthosaurusEntity extends Monster implements GeoEntity {
 
     private void disablePlayerShield(Player player, DamageSource source, float damage, int cooldownTicks,
             double knockback) {
-        player.hurt(source, damage);
+        player.hurt(source, this.scaleDmg(damage));
         player.getCooldowns().addCooldown(Items.SHIELD, cooldownTicks);
         player.stopUsingItem();
         this.level().broadcastEntityEvent(player, (byte) 30);
@@ -1790,7 +1672,7 @@ public class AcrocanthosaurusEntity extends Monster implements GeoEntity {
             if (applyBleed) {
                 entity.invulnerableTime = 0;
             }
-            boolean hurt = entity.hurt(this.damageSources().mobAttack(this), applyBleed ? 14.0F : 10.0F);
+            boolean hurt = entity.hurt(this.damageSources().mobAttack(this), this.scaleDmg(applyBleed ? 14.0F : 10.0F));
             this.applyControlledKnockback(entity, applyBleed ? 0.85D : 0.20D, 0.22D, hurt);
             if (hurt && applyBleed) {
                 entity.addEffect(new MobEffectInstance(ModEffects.BLEEDING.get(), 120, 0));
@@ -1863,6 +1745,9 @@ public class AcrocanthosaurusEntity extends Monster implements GeoEntity {
 
     private void crackGroundLine(ServerLevel level, Vec3 start, Vec3 dir, double length,
                                  int durationTicks, float maxRise) {
+        if (!Config.enableTerrainCracking) {
+            return;
+        }
         Vec3 side = new Vec3(-dir.z, 0.0D, dir.x);
         Set<BlockPos> lifted = new HashSet<>();
         int steps = Mth.ceil(length * 1.4D);
@@ -1894,6 +1779,9 @@ public class AcrocanthosaurusEntity extends Monster implements GeoEntity {
 
     private void spawnRisingTerrainRing(ServerLevel level, Vec3 center, double innerRadius, double outerRadius,
                                         int samples, float maxRise, int baseDelay) {
+        if (!Config.enableTerrainCracking) {
+            return;
+        }
         Set<BlockPos> spawned = new HashSet<>();
         for (int i = 0; i < samples; i++) {
             double angle = (Math.PI * 2.0D * i) / samples;
@@ -1964,6 +1852,9 @@ public class AcrocanthosaurusEntity extends Monster implements GeoEntity {
     }
 
     private void crackTemporarily(ServerLevel level, BlockPos pos, int durationTicks) {
+        if (!Config.enableTerrainCracking) {
+            return;
+        }
         BlockPos immutable = pos.immutable();
         TemporaryTerrainEdit existing = this.tempTerrainEdits.get(immutable);
         if (existing != null) {
@@ -2066,6 +1957,28 @@ public class AcrocanthosaurusEntity extends Monster implements GeoEntity {
     }
 
     @Override
+    public void die(DamageSource cause) {
+        super.die(cause);
+        if (this.level() instanceof ServerLevel serverLevel) {
+            Advancement adv = serverLevel.getServer().getAdvancements()
+                    .getAdvancement(new ResourceLocation(Primalsovereign.MODID, "kill_acrocanthosaurus"));
+            if (adv != null) {
+                AABB rewardBox = this.getBoundingBox().inflate(56.0D);
+                for (ServerPlayer sp : serverLevel.getEntitiesOfClass(ServerPlayer.class, rewardBox)) {
+                    if (!sp.isSpectator()) {
+                        var progress = sp.getAdvancements().getOrStartProgress(adv);
+                        if (!progress.isDone()) {
+                            for (String criterion : progress.getRemainingCriteria()) {
+                                sp.getAdvancements().award(adv, criterion);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Override
     protected void tickDeath() {
         this.deathTime++;
         if (this.deathTime >= 57 && !this.level().isClientSide() && !this.isRemoved()) {
@@ -2102,86 +2015,6 @@ public class AcrocanthosaurusEntity extends Monster implements GeoEntity {
     @Override
     protected SoundEvent getDeathSound() {
         return ModSounds.ACRO_DEATH.get();
-    }
-
-    @Override
-    public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
-        controllers.add(new AnimationController<>(this, "locomotion", 4, this::locomotionPredicate));
-        controllers.add(new AnimationController<>(this, "actions", 2, this::actionPredicate));
-    }
-
-    private PlayState locomotionPredicate(AnimationState<AcrocanthosaurusEntity> state) {
-        state.getController().setAnimationSpeed(1.0D);
-        if (this.isDeadOrDying()) {
-            return state.setAndContinue(ANIM_DEATH);
-        }
-        if (this.isSleeping()) {
-            return state.setAndContinue(ANIM_IDLE_SLEEP);
-        }
-        String action = this.getCurrentAction();
-        if ("charge".equals(action)) {
-            state.getController().setAnimationSpeed(1.15D);
-            return state.setAndContinue(ANIM_CHARGE);
-        }
-        if ("combo_rush".equals(action) || "wild_hunt_rush".equals(action)) {
-            state.getController().setAnimationSpeed(this.isPhase2() ? 1.20D : 1.00D);
-            return state.setAndContinue(ANIM_RUN);
-        }
-        if ("grab_drag".equals(action)) {
-            return state.setAndContinue(ANIM_GRAB_DRAG);
-        }
-        if (!action.isEmpty()) {
-            return PlayState.STOP;
-        }
-        if (this.isShielding()) {
-            return state.setAndContinue(ANIM_SHIELD_WALK);
-        }
-        double dx = this.getX() - this.xo;
-        double dz = this.getZ() - this.zo;
-        double moveSq = dx * dx + dz * dz;
-        if (this.clientMoveGraceTicks > 0 || state.isMoving()) {
-            boolean running = this.isAggressive() || moveSq > 0.012D;
-            if (running) {
-                state.getController().setAnimationSpeed(this.isPhase2() ? 1.20D : 0.90D);
-                return state.setAndContinue(ANIM_RUN);
-            }
-            return state.setAndContinue(ANIM_WALK);
-        }
-        float bodyTurnRate = Mth.wrapDegrees(this.yBodyRot - this.yBodyRotO);
-        if (bodyTurnRate > 2.2F) {
-            return state.setAndContinue(ANIM_TURN_RIGHT);
-        }
-        if (bodyTurnRate < -2.2F) {
-            return state.setAndContinue(ANIM_TURN_LEFT);
-        }
-        return state.setAndContinue(ANIM_IDLE_COMBAT);
-    }
-
-    private PlayState actionPredicate(AnimationState<AcrocanthosaurusEntity> state) {
-        if (this.isDeadOrDying()) {
-            this.lastClientAction = "";
-            return PlayState.STOP;
-        }
-        String action = this.getCurrentAction();
-        if (action.isEmpty() || "charge".equals(action) || "combo_rush".equals(action)
-                || "wild_hunt_rush".equals(action) || "grab_drag".equals(action)) {
-            if (!this.lastClientAction.isEmpty()) {
-                this.lastClientAction = "";
-                state.getController().forceAnimationReset();
-            }
-            return PlayState.STOP;
-        }
-        if (!action.equals(this.lastClientAction)) {
-            this.lastClientAction = action;
-            state.getController().forceAnimationReset();
-        }
-        RawAnimation anim = ACTION_ANIMS.computeIfAbsent(action, key -> RawAnimation.begin().thenPlay(key));
-        return state.setAndContinue(anim);
-    }
-
-    @Override
-    public AnimatableInstanceCache getAnimatableInstanceCache() {
-        return this.cache;
     }
 
     /**

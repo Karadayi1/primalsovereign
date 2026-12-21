@@ -3,6 +3,8 @@ package me.karadayi.primalsovereign.registry;
 import me.karadayi.primalsovereign.Primalsovereign;
 import me.karadayi.primalsovereign.world.AcroArenaStructure;
 import me.karadayi.primalsovereign.world.AcroArenaStructurePiece;
+import me.karadayi.primalsovereign.world.CyclopsArenaStructure;
+import me.karadayi.primalsovereign.world.CyclopsArenaStructurePiece;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.level.levelgen.structure.StructureType;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceType;
@@ -26,6 +28,13 @@ public final class ModStructures {
     public static final RegistryObject<StructurePieceType> ACRO_ARENA_PIECE =
             STRUCTURE_PIECE_TYPES.register("acro_arena_piece",
                     () -> (StructurePieceType.ContextlessType) AcroArenaStructurePiece::new);
+
+    public static final RegistryObject<StructureType<CyclopsArenaStructure>> CYCLOPS_ARENA =
+            STRUCTURE_TYPES.register("cyclops_arena", () -> () -> CyclopsArenaStructure.CODEC);
+
+    public static final RegistryObject<StructurePieceType> CYCLOPS_ARENA_PIECE =
+            STRUCTURE_PIECE_TYPES.register("cyclops_arena_piece",
+                    () -> (StructurePieceType.ContextlessType) CyclopsArenaStructurePiece::new);
 
     private ModStructures() {
     }

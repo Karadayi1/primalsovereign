@@ -8,7 +8,8 @@
   ],
   "client": [
     "CameraMixin",
-    "HumanoidModelMixin"
+    "HumanoidModelMixin",
+    "PlayerRendererMixin"
   ],
   "injectors": {
     "defaultRequire": 1

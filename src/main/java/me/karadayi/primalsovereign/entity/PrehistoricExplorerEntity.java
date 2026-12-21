@@ -42,30 +42,28 @@ import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.item.trading.MerchantOffers;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.levelgen.structure.Structure;
+import mod.azure.azurelib.animation.dispatch.command.AzCommand;
+import mod.azure.azurelib.animation.play_behavior.AzPlayBehaviors;
 import net.minecraft.world.level.saveddata.maps.MapDecoration;
 import net.minecraft.world.level.saveddata.maps.MapItemSavedData;
 import org.jetbrains.annotations.Nullable;
-import software.bernie.geckolib.animatable.GeoEntity;
-import software.bernie.geckolib.core.animatable.instance.AnimatableInstanceCache;
-import software.bernie.geckolib.core.animation.AnimatableManager;
-import software.bernie.geckolib.core.animation.AnimationController;
-import software.bernie.geckolib.core.animation.RawAnimation;
-import software.bernie.geckolib.core.object.PlayState;
-import software.bernie.geckolib.util.GeckoLibUtil;
 
 /**
  * Village-resident Prehistoric Explorer NPC who sells Explorer Maps leading directly
  * to Apex Boss arenas (starting with {@code primalsovereign:acro_arena}) along with
  * expedition supplies.
  */
-public class PrehistoricExplorerEntity extends AbstractVillager implements GeoEntity {
+public class PrehistoricExplorerEntity extends AbstractVillager {
     public static final TagKey<Structure> ACRO_ARENA_MAP_TAG =
             TagKey.create(Registries.STRUCTURE, new ResourceLocation(Primalsovereign.MODID, "on_acro_explorer_maps"));
+    public static final TagKey<Structure> CYCLOPS_ARENA_MAP_TAG =
+            TagKey.create(Registries.STRUCTURE, new ResourceLocation(Primalsovereign.MODID, "on_cyclops_explorer_maps"));
 
-    private static final RawAnimation ANIM_IDLE = RawAnimation.begin().thenLoop("idle");
-    private static final RawAnimation ANIM_WALK = RawAnimation.begin().thenLoop("walk");
+    private static final AzCommand CMD_IDLE = AzCommand.create("movement", "idle", AzPlayBehaviors.LOOP);
+    private static final AzCommand CMD_WALK = AzCommand.create("movement", "walk", AzPlayBehaviors.LOOP);
 
-    private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
+    private boolean hasSyncedInitialAnim = false;
+    private boolean wasMovingForAnim = false;
 
     public PrehistoricExplorerEntity(EntityType<? extends AbstractVillager> entityType, Level level) {
         super(entityType, level);
@@ -87,6 +85,8 @@ public class PrehistoricExplorerEntity extends AbstractVillager implements GeoEn
         this.goalSelector.addGoal(1, new AvoidEntityGoal<>(this, Pillager.class, 15.0F, 0.5D, 0.5D));
         this.goalSelector.addGoal(1, new AvoidEntityGoal<>(this, Ravager.class, 12.0F, 0.55D, 0.6D));
         this.goalSelector.addGoal(1, new AvoidEntityGoal<>(this, AcrocanthosaurusEntity.class, 24.0F, 0.6D, 0.65D));
+        this.goalSelector.addGoal(1, new AvoidEntityGoal<>(this, CyclopsUtahraptorEntity.class, 24.0F, 0.6D, 0.65D));
+        this.goalSelector.addGoal(1, new AvoidEntityGoal<>(this, UtahraptorMinionEntity.class, 16.0F, 0.6D, 0.65D));
         this.goalSelector.addGoal(2, new LookAtTradingPlayerGoal(this));
         this.goalSelector.addGoal(4, new MoveTowardsRestrictionGoal(this, 0.35D));
         this.goalSelector.addGoal(8, new WaterAvoidingRandomStrollGoal(this, 0.35D));
@@ -130,6 +130,17 @@ public class PrehistoricExplorerEntity extends AbstractVillager implements GeoEn
                         new ItemStack(Items.EMERALD, 10),
                         new ItemStack(Items.COMPASS, 1),
                         acroMap,
+                        4,
+                        12,
+                        0.05F
+                ));
+            }
+            ItemStack cyclopsMap = createCyclopsTrackerMap(serverLevel, this.blockPosition());
+            if (!cyclopsMap.isEmpty()) {
+                offers.add(new MerchantOffer(
+                        new ItemStack(Items.EMERALD, 10),
+                        new ItemStack(Items.COMPASS, 1),
+                        cyclopsMap,
                         4,
                         12,
                         0.05F
@@ -200,6 +211,27 @@ public class PrehistoricExplorerEntity extends AbstractVillager implements GeoEn
 
         CompoundTag displayTag = mapStack.getOrCreateTagElement("display");
         displayTag.putInt("MapColor", 0x9E2B25);
+        mapStack.getOrCreateTag().putString("PrimalSovereignMap", "acro_arena");
+        return mapStack;
+    }
+
+    private static ItemStack createCyclopsTrackerMap(ServerLevel serverLevel, BlockPos origin) {
+        BlockPos targetPos = serverLevel.findNearestMapStructure(CYCLOPS_ARENA_MAP_TAG, origin, 200, true);
+        if (targetPos == null) {
+            targetPos = serverLevel.findNearestMapStructure(CYCLOPS_ARENA_MAP_TAG, origin, 250, false);
+        }
+        if (targetPos == null) {
+            return ItemStack.EMPTY;
+        }
+
+        ItemStack mapStack = MapItem.create(serverLevel, targetPos.getX(), targetPos.getZ(), (byte) 2, true, true);
+        MapItem.renderBiomePreviewMap(serverLevel, mapStack);
+        MapItemSavedData.addTargetDecoration(mapStack, targetPos, "+", MapDecoration.Type.RED_X);
+        mapStack.setHoverName(Component.translatable("filled_map.primalsovereign.cyclops_arena"));
+
+        CompoundTag displayTag = mapStack.getOrCreateTagElement("display");
+        displayTag.putInt("MapColor", 0x7A241C);
+        mapStack.getOrCreateTag().putString("PrimalSovereignMap", "cyclops_arena");
         return mapStack;
     }
 
@@ -252,17 +284,15 @@ public class PrehistoricExplorerEntity extends AbstractVillager implements GeoEn
     }
 
     @Override
-    public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
-        controllers.add(new AnimationController<>(this, "movement", 4, state -> {
-            if (state.isMoving()) {
-                return state.setAndContinue(ANIM_WALK);
+    public void tick() {
+        super.tick();
+        if (!this.level().isClientSide) {
+            boolean moving = this.getDeltaMovement().horizontalDistanceSqr() > 1.0E-4D;
+            if (!this.hasSyncedInitialAnim || moving != this.wasMovingForAnim) {
+                this.hasSyncedInitialAnim = true;
+                this.wasMovingForAnim = moving;
+                (moving ? CMD_WALK : CMD_IDLE).sendForEntity(this);
             }
-            return state.setAndContinue(ANIM_IDLE);
-        }));
-    }
-
-    @Override
-    public AnimatableInstanceCache getAnimatableInstanceCache() {
-        return this.cache;
+        }
     }
 }

@@ -63,8 +63,8 @@ ordering = "NONE"
 side = "BOTH"
 
 [[dependencies."${mod_id}"]]
-modId = "geckolib"
+modId = "azurelib"
 mandatory = true
-versionRange = "[4.4,)"
+versionRange = "[3.2,)"
 ordering = "NONE"
 side = "BOTH"

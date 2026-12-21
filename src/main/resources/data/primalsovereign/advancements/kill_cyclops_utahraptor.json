@@ -1,0 +1,31 @@
+{
+  "parent": "primalsovereign:cyclops_tracker_map",
+  "display": {
+    "icon": {
+      "item": "primalsovereign:utahraptor_claw"
+    },
+    "title": {
+      "translate": "advancements.primalsovereign.kill_cyclops_utahraptor.title"
+    },
+    "description": {
+      "translate": "advancements.primalsovereign.kill_cyclops_utahraptor.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "killed_cyclops": {
+      "trigger": "minecraft:player_killed_entity",
+      "conditions": {
+        "entity": {
+          "type": "primalsovereign:cyclops_utahraptor"
+        }
+      }
+    }
+  },
+  "rewards": {
+    "experience": 250
+  }
+}

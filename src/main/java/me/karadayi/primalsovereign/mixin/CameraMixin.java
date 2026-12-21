@@ -1,6 +1,7 @@
 package me.karadayi.primalsovereign.mixin;
 
 import me.karadayi.primalsovereign.client.cinematic.BossIntroClientController;
+import me.karadayi.primalsovereign.client.cinematic.PinPlayerTracker;
 import net.minecraft.client.Camera;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.BlockGetter;
@@ -40,6 +41,15 @@ public abstract class CameraMixin {
                                                       boolean thirdPersonReverse, float partialTick, CallbackInfo ci) {
         if (BossIntroClientController.isActive()) {
             BossIntroClientController.CameraPose pose = BossIntroClientController.computeCameraPose(level, entity, partialTick);
+            if (pose != null) {
+                this.detached = true;
+                this.setPosition(pose.position());
+                this.setRotation(pose.yaw(), pose.pitch());
+            }
+            return;
+        }
+        if (PinPlayerTracker.isLocalPlayerPinned()) {
+            BossIntroClientController.CameraPose pose = PinPlayerTracker.computePinnedCameraPose(entity, partialTick);
             if (pose != null) {
                 this.detached = true;
                 this.setPosition(pose.position());

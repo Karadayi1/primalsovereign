@@ -27,7 +27,7 @@ public class AcroArenaStructurePiece extends StructurePiece {
 
     public AcroArenaStructurePiece(BlockPos center, Direction entranceDir) {
         super(ModStructures.ACRO_ARENA_PIECE.get(), 0, new BoundingBox(
-                center.getX() - FULL_FOOTPRINT_RADIUS, center.getY() - 6, center.getZ() - FULL_FOOTPRINT_RADIUS,
+                center.getX() - FULL_FOOTPRINT_RADIUS, center.getY() - 16, center.getZ() - FULL_FOOTPRINT_RADIUS,
                 center.getX() + FULL_FOOTPRINT_RADIUS, Math.min(319, center.getY() + 80), center.getZ() + FULL_FOOTPRINT_RADIUS
         ));
         this.center = center.immutable();

@@ -1,0 +1,14 @@
+{
+  "structures": [
+    {
+      "structure": "primalsovereign:cyclops_arena",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "salt": 492817365,
+    "spacing": 64,
+    "separation": 36
+  }
+}

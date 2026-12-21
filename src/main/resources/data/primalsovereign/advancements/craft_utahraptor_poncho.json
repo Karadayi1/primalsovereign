@@ -1,0 +1,32 @@
+{
+  "parent": "primalsovereign:kill_cyclops_utahraptor",
+  "display": {
+    "icon": {
+      "item": "primalsovereign:utahraptor_poncho"
+    },
+    "title": {
+      "translate": "advancements.primalsovereign.craft_utahraptor_poncho.title"
+    },
+    "description": {
+      "translate": "advancements.primalsovereign.craft_utahraptor_poncho.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "has_utahraptor_poncho": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "primalsovereign:utahraptor_poncho"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

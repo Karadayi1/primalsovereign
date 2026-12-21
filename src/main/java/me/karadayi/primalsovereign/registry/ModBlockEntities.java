@@ -20,7 +20,9 @@ public final class ModBlockEntities {
                     BonePropBlockEntity::new,
                     ModBlocks.CRANEO_TRICERATOPS.get(),
                     ModBlocks.COSTILLAR_GIGANTE.get(),
-                    ModBlocks.HUESOS_SUELTOS.get()
+                    ModBlocks.HUESOS_SUELTOS.get(),
+                    ModBlocks.VEHICULO_MILITAR_VOLCADO.get(),
+                    ModBlocks.PUESTO_COMUNICACIONES_CAIDO.get()
             ).build(null));
 
     public static void register(IEventBus eventBus) {

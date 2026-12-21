@@ -1,0 +1,32 @@
+{
+  "parent": "primalsovereign:kill_acrocanthosaurus",
+  "display": {
+    "icon": {
+      "item": "primalsovereign:acro_axe"
+    },
+    "title": {
+      "translate": "advancements.primalsovereign.craft_acro_axe.title"
+    },
+    "description": {
+      "translate": "advancements.primalsovereign.craft_acro_axe.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "has_acro_axe": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "primalsovereign:acro_axe"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "SFS",
+    "FSF",
+    "FFF"
+  ],
+  "key": {
+    "F": {
+      "item": "primalsovereign:utahraptor_feather"
+    },
+    "S": {
+      "item": "minecraft:string"
+    }
+  },
+  "result": {
+    "item": "primalsovereign:utahraptor_poncho",
+    "count": 1
+  }
+}

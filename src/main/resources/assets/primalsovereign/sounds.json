@@ -38,6 +38,18 @@
       { "name": "primalsovereign:entity/acro/roar", "volume": 1.35 }
     ]
   },
+  "acro_roar_threat": {
+    "subtitle": "subtitles.primalsovereign.acro_roar_threat",
+    "sounds": [
+      { "name": "primalsovereign:entity/acro/roar_threat", "volume": 1.35 }
+    ]
+  },
+  "acro_intimidate": {
+    "subtitle": "subtitles.primalsovereign.acro_intimidate",
+    "sounds": [
+      { "name": "primalsovereign:entity/acro/intimidate", "volume": 1.15 }
+    ]
+  },
   "acro_roar_phase2": {
     "subtitle": "subtitles.primalsovereign.acro_roar_phase2",
     "sounds": [
@@ -51,17 +63,109 @@
       { "name": "primalsovereign:entity/acro/ambient_2", "volume": 0.9 }
     ]
   },
+  "acro_attack_growl": {
+    "subtitle": "subtitles.primalsovereign.acro_attack_growl",
+    "sounds": [
+      { "name": "primalsovereign:entity/acro/attack_growl_1", "volume": 1.1 },
+      { "name": "primalsovereign:entity/acro/attack_growl_2", "volume": 1.1 }
+    ]
+  },
   "acro_hurt": {
     "subtitle": "subtitles.primalsovereign.acro_hurt",
     "sounds": [
       { "name": "primalsovereign:entity/acro/hurt_1", "volume": 1.0 },
-      { "name": "primalsovereign:entity/acro/hurt_2", "volume": 1.0 }
+      { "name": "primalsovereign:entity/acro/hurt_2", "volume": 1.0 },
+      { "name": "primalsovereign:entity/acro/hurt_3", "volume": 1.0 }
+    ]
+  },
+  "acro_stun": {
+    "subtitle": "subtitles.primalsovereign.acro_stun",
+    "sounds": [
+      { "name": "primalsovereign:entity/acro/stun", "volume": 1.15 }
     ]
   },
   "acro_death": {
     "subtitle": "subtitles.primalsovereign.acro_death",
     "sounds": [
       { "name": "primalsovereign:entity/acro/death", "volume": 1.0 }
+    ]
+  },
+  "cyclops_roar": {
+    "subtitle": "subtitles.primalsovereign.cyclops_roar",
+    "sounds": [
+      { "name": "primalsovereign:entity/cyclops/roar", "volume": 1.35 }
+    ]
+  },
+  "cyclops_roar_perch": {
+    "subtitle": "subtitles.primalsovereign.cyclops_roar_perch",
+    "sounds": [
+      { "name": "primalsovereign:entity/cyclops/roar_perch", "volume": 1.45 }
+    ]
+  },
+  "cyclops_roar_challenge": {
+    "subtitle": "subtitles.primalsovereign.cyclops_roar_challenge",
+    "sounds": [
+      { "name": "primalsovereign:entity/cyclops/roar_challenge", "volume": 1.35 }
+    ]
+  },
+  "cyclops_pack_call": {
+    "subtitle": "subtitles.primalsovereign.cyclops_pack_call",
+    "sounds": [
+      { "name": "primalsovereign:entity/cyclops/roar", "volume": 1.40 }
+    ]
+  },
+  "cyclops_ambient": {
+    "subtitle": "subtitles.primalsovereign.cyclops_ambient",
+    "sounds": [
+      { "name": "primalsovereign:entity/cyclops/ambient_1", "volume": 0.90 },
+      { "name": "primalsovereign:entity/cyclops/ambient_2", "volume": 0.90 }
+    ]
+  },
+  "cyclops_hurt": {
+    "subtitle": "subtitles.primalsovereign.cyclops_hurt",
+    "sounds": [
+      { "name": "primalsovereign:entity/cyclops/hurt_1", "volume": 1.05 },
+      { "name": "primalsovereign:entity/cyclops/hurt_2", "volume": 1.05 },
+      { "name": "primalsovereign:entity/cyclops/hurt_3", "volume": 1.05 }
+    ]
+  },
+  "cyclops_death": {
+    "subtitle": "subtitles.primalsovereign.cyclops_death",
+    "sounds": [
+      { "name": "primalsovereign:entity/cyclops/death", "volume": 1.15 }
+    ]
+  },
+  "cyclops_claw_slash": {
+    "subtitle": "subtitles.primalsovereign.cyclops_claw_slash",
+    "sounds": [
+      { "name": "primalsovereign:entity/cyclops/claw_1", "volume": 1.05 },
+      { "name": "primalsovereign:entity/cyclops/claw_2", "volume": 1.05 }
+    ]
+  },
+  "cyclops_bite": {
+    "subtitle": "subtitles.primalsovereign.cyclops_bite",
+    "sounds": [
+      { "name": "primalsovereign:entity/cyclops/bite_1", "volume": 1.10 },
+      { "name": "primalsovereign:entity/cyclops/bite_2", "volume": 1.10 }
+    ]
+  },
+  "cyclops_kick": {
+    "subtitle": "subtitles.primalsovereign.cyclops_kick",
+    "sounds": [
+      { "name": "primalsovereign:entity/cyclops/kick", "volume": 1.10 }
+    ]
+  },
+  "cyclops_tail_whip": {
+    "subtitle": "subtitles.primalsovereign.cyclops_tail_whip",
+    "sounds": [
+      { "name": "primalsovereign:entity/cyclops/tail_whip", "volume": 1.10 }
+    ]
+  },
+  "cyclops_step": {
+    "subtitle": "subtitles.primalsovereign.cyclops_step",
+    "sounds": [
+      { "name": "primalsovereign:entity/cyclops/step_1", "volume": 0.85 },
+      { "name": "primalsovereign:entity/cyclops/step_2", "volume": 0.85 }
     ]
   },
   "music_acro_phase1": {
@@ -72,6 +176,16 @@
   "music_acro_phase2": {
     "sounds": [
       { "name": "primalsovereign:music/acro_phase2", "volume": 0.68, "stream": true }
+    ]
+  },
+  "music_cyclops_phase1": {
+    "sounds": [
+      { "name": "primalsovereign:music/cyclops_phase1", "volume": 0.62, "stream": true }
+    ]
+  },
+  "music_cyclops_phase2": {
+    "sounds": [
+      { "name": "primalsovereign:music/cyclops_phase2", "volume": 0.68, "stream": true }
     ]
   }
 }

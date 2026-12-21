@@ -26,12 +26,26 @@ public final class ModBlocks {
     public static final RegistryObject<Block> COSTILLAR_GIGANTE = registerBoneProp("costillar_gigante", FULL_PROP_SHAPE);
     public static final RegistryObject<Block> HUESOS_SUELTOS = registerBoneProp("huesos_sueltos", LOOSE_BONES_SHAPE);
 
+    public static final RegistryObject<Block> VEHICULO_MILITAR_VOLCADO = registerMilitaryProp("vehiculo_militar_volcado", FULL_PROP_SHAPE);
+    public static final RegistryObject<Block> PUESTO_COMUNICACIONES_CAIDO = registerMilitaryProp("puesto_comunicaciones_caido", FULL_PROP_SHAPE);
+
     private static RegistryObject<Block> registerBoneProp(String name, VoxelShape shape) {
         return BLOCKS.register(name, () -> new BonePropBlock(
                 BlockBehaviour.Properties.of()
                         .mapColor(MapColor.SAND)
                         .sound(SoundType.BONE_BLOCK)
                         .strength(1.5F, 6.0F)
+                        .noOcclusion(),
+                shape
+        ));
+    }
+
+    private static RegistryObject<Block> registerMilitaryProp(String name, VoxelShape shape) {
+        return BLOCKS.register(name, () -> new BonePropBlock(
+                BlockBehaviour.Properties.of()
+                        .mapColor(MapColor.METAL)
+                        .sound(SoundType.METAL)
+                        .strength(4.0F, 12.0F)
                         .noOcclusion(),
                 shape
         ));

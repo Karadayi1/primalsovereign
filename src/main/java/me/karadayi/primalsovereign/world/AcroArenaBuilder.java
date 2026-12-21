@@ -105,10 +105,22 @@ public final class AcroArenaBuilder {
                     setBlockSafe(level, new BlockPos(x, y, z), Blocks.AIR.defaultBlockState(), 2, clipBox);
                 }
 
-                // Solid sub-floor foundation
-                for (int y = floorY - 3; y < floorY; y++) {
-                    BlockState sub = (y == floorY - 1) ? Blocks.DIRT.defaultBlockState() : Blocks.DEEPSLATE.defaultBlockState();
-                    setBlockSafe(level, new BlockPos(x, y, z), sub, 2, clipBox);
+                // Adaptive deep sub-floor foundation so crater walls never float on slopes
+                for (int d = 1; d <= 14; d++) {
+                    BlockPos subPos = new BlockPos(x, floorY - d, z);
+                    if (d > 3) {
+                        if (clipBox != null && !clipBox.isInside(subPos)) {
+                            continue;
+                        }
+                        BlockState existing = level.getBlockState(subPos);
+                        if (!existing.isAir() && existing.getFluidState().isEmpty() && existing.isSolidRender(level, subPos)) {
+                            break;
+                        }
+                    }
+                    BlockState sub = (d == 1 && dist < effectiveWallStart)
+                            ? Blocks.DIRT.defaultBlockState()
+                            : (d <= 3 ? Blocks.COBBLED_DEEPSLATE.defaultBlockState() : Blocks.DEEPSLATE.defaultBlockState());
+                    setBlockSafe(level, subPos, sub, 2, clipBox);
                 }
 
                 // Main floor surface

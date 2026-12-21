@@ -1,0 +1,23 @@
+{
+  "display": {
+    "icon": {
+      "item": "primalsovereign:acro_dorsal_scale"
+    },
+    "title": {
+      "translate": "advancements.primalsovereign.root.title"
+    },
+    "description": {
+      "translate": "advancements.primalsovereign.root.description"
+    },
+    "background": "minecraft:textures/block/cobbled_deepslate.png",
+    "frame": "task",
+    "show_toast": false,
+    "announce_to_chat": false,
+    "hidden": false
+  },
+  "criteria": {
+    "entered_world": {
+      "trigger": "minecraft:tick"
+    }
+  }
+}

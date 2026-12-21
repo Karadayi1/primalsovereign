@@ -1,0 +1,30 @@
+{
+  "parent": "primalsovereign:kill_cyclops_utahraptor",
+  "display": {
+    "icon": {
+      "item": "primalsovereign:utahraptor_claw"
+    },
+    "title": {
+      "translate": "advancements.primalsovereign.craft_claw_boots.title"
+    },
+    "description": {
+      "translate": "advancements.primalsovereign.craft_claw_boots.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "has_claw_boots": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "nbt": "{PrimalClawBoots:1b}"
+          }
+        ]
+      }
+    }
+  }
+}

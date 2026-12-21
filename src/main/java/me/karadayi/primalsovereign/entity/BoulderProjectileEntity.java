@@ -1,5 +1,6 @@
 package me.karadayi.primalsovereign.entity;
 
+import me.karadayi.primalsovereign.Config;
 import me.karadayi.primalsovereign.network.ModNetwork;
 import me.karadayi.primalsovereign.registry.ModEntities;
 import net.minecraft.core.particles.BlockParticleOption;
@@ -79,7 +80,7 @@ public class BoulderProjectileEntity extends ThrowableItemProjectile {
                 if (target != owner && target.isAlive()) {
                     boolean hurt = target.hurt(
                             this.damageSources().mobProjectile(this, owner instanceof LivingEntity living ? living : null),
-                            16.0F
+                            Math.max(1.0F, 16.0F * (float) Config.acroDamageMultiplier)
                     );
                     if (hurt) {
                         target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 30, 1));
